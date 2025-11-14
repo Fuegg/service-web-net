@@ -12,3 +12,8 @@ Dylan FLOTTE F5
 
   "pseudo": "allan",  
   "mdp": "123abc"
+
+
+  # A FAIRE
+
+  User et Progression sont les seules classes, le reste c'est des records
