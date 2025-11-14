@@ -19,8 +19,9 @@ public class Program
         builder.Services.AddOpenApi();
         builder.Services.AddCors(options =>
         {
-            options.AddPolicy("AllowSpecificOrigin", builder => builder.WithOrigins("https://csharp.nouvet.fr/front3"));
+            options.AddPolicy("AllowAll", builder => builder.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod());
         });
+
 
         var app = builder.Build();
 
@@ -31,7 +32,7 @@ public class Program
             app.MapScalarApiReference();
         }
 
-        app.UseCors("AllowSpecificOrigin"); 
+        app.UseCors("AllowAll");
         app.UseAuthorization();
         app.MapControllers();
 
