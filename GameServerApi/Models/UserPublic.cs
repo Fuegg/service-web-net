@@ -2,16 +2,16 @@ using System;
 
 namespace GameServerApi.Models;
 
-public class UserPublic{
+public record class UserPublic{
 
     public int Id { get; set; }
-    public string Pseudo { get; set; }
+    public string Username { get; set; }
     public Role Role { get; set; }
 
-    public UserPublic(int id, string pseudo, Role role){
-
+    public UserPublic(int id, string username, Role role)
+    {
         Id = id;
-        Pseudo = pseudo;
+        Username = username;
         Role = role;
     }
 }
