@@ -18,6 +18,12 @@ public class GameController : ControllerBase
 
     }
 
+    public class ClickResponse
+    {
+        int Count;
+        int Multiplier;
+    }
+
     //GET: api/Game/Progression/{id}
     [HttpGet("Progression/{id}")]
     public async Task<ActionResult<Progression>> Progression(int id)
@@ -46,11 +52,21 @@ public class GameController : ControllerBase
 
     }
 
+    public class ResetCostResponse
+    {
+        int Cost;
+    }
 
     //GET: api/Game/BestScore
     [HttpGet("BestScore")]
     public async Task<ActionResult<BestScoreResponse>> BestScore()
     {
 
+    }
+
+    public class BestScoreResponse
+    {
+        int UserId;
+        int BestScore;
     }
 }
