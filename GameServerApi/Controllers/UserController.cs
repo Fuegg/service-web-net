@@ -25,7 +25,7 @@ public class UserController : ControllerBase
     {
         var user = await _db.Users.FindAsync(id);
         if (user == null) return NotFound();
-        var userPublic = new UserPublic(user.Id, user.Pseudo, user.Role);
+        var userPublic = new UserPublic(user.Id, user.Username, user.Role);
         return Ok(userPublic);
     }
 
@@ -33,12 +33,12 @@ public class UserController : ControllerBase
     [HttpPost("Register")]
     public async Task<ActionResult<User>> Register([FromBody] UserInfo userInfo)
     {
-        if (await _db.Users.AnyAsync(u => u.Pseudo == userInfo.Pseudo))
+        if (await _db.Users.AnyAsync(u => u.Username == userInfo.Pseudo))
         {
             return Conflict("Pseudo already exists");
         }
         var newUser = new User(userInfo.Pseudo, "", Role.User);
-        newUser.Mdp = _passwordService.HashPassword(newUser, userInfo.Mdp);
+        newUser.Password = _passwordService.HashPassword(newUser, userInfo.Mdp);
         _db.Users.Add(newUser);
         await _db.SaveChangesAsync();
         return CreatedAtAction(nameof(GetUser), new { id = newUser.Id }, newUser);
@@ -48,13 +48,13 @@ public class UserController : ControllerBase
     [HttpPost("Login")]
     public async Task<ActionResult<UserPublic>> Login([FromBody] UserInfo userInfo)
     {
-        var user = await _db.Users.FirstOrDefaultAsync(u => u.Pseudo == userInfo.Pseudo);
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Username == userInfo.Pseudo);
         if (user == null) return Unauthorized("Pseudo et mot de passe incorrecte");
 
-        bool isPasswordValid = _passwordService.VerifyPassword(user, user.Mdp, userInfo.Mdp);
+        bool isPasswordValid = _passwordService.VerifyPassword(user, user.Password, userInfo.Mdp);
         if (!isPasswordValid) return Unauthorized("Pseudo et mot de passe incorrecte");
 
-        var userPublic = new UserPublic(user.Id, user.Pseudo, user.Role);
+        var userPublic = new UserPublic(user.Id, user.Username, user.Role);
         return Ok(userPublic);
     }
 
@@ -64,11 +64,11 @@ public class UserController : ControllerBase
     {
         var user = await _db.Users.FindAsync(id);
         if (user == null) return NotFound();
-        user.Pseudo = userUpdate.Pseudo ?? user.Pseudo;
-        user.Mdp = userUpdate.Mdp ?? user.Mdp;
+        user.Username = userUpdate.Username ?? user.Username;
+        user.Password = userUpdate.Password ?? user.Password;
         user.Role = userUpdate.Role ?? user.Role;
-        if (!string.IsNullOrEmpty(userUpdate.Mdp))
-            user.Mdp = _passwordService.HashPassword(user, userUpdate.Mdp);
+        if (!string.IsNullOrEmpty(userUpdate.Password))
+            user.Password = _passwordService.HashPassword(user, userUpdate.Password);
         await _db.SaveChangesAsync();
         return NoContent();
     }
@@ -89,7 +89,7 @@ public class UserController : ControllerBase
     public async Task<ActionResult<IEnumerable<UserPublic>>> GetAllUsers()
     {
         var userPublicList = await _db.Users
-            .Select(u => new UserPublic(u.Id, u.Pseudo, u.Role))
+            .Select(u => new UserPublic(u.Id, u.Username, u.Role))
             .ToListAsync();
         return Ok(userPublicList);
     }
@@ -100,7 +100,7 @@ public class UserController : ControllerBase
     {
         var adminPublicList = await _db.Users
             .Where(u => u.Role == Role.Admin)
-            .Select(u => new UserPublic(u.Id, u.Pseudo, u.Role))
+            .Select(u => new UserPublic(u.Id, u.Username, u.Role))
             .ToListAsync();
         return Ok(adminPublicList);
     }
@@ -110,8 +110,8 @@ public class UserController : ControllerBase
     public async Task<ActionResult<IEnumerable<UserPublic>>> SearchUsersByName(string name)
     {
         var matchedUsers = await _db.Users
-            .Where(u => u.Pseudo.Contains(name))
-            .Select(u => new UserPublic(u.Id, u.Pseudo, u.Role))
+            .Where(u => u.Username.Contains(name))
+            .Select(u => new UserPublic(u.Id, u.Username, u.Role))
             .ToListAsync();
         return Ok(matchedUsers);
     }

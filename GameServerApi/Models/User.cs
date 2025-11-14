@@ -2,17 +2,19 @@ using System;
 
 namespace GameServerApi.Models;
 
-public class User{
+public class User
+{
     public int Id { get; set; }
-    public string Pseudo { get; set; } = string.Empty;
-    public string Mdp { get; set; } = string.Empty;
+    public string Username { get; set; } = null!;
+    public string Password { get; set; } = null!;
     public Role Role { get; set; }
 
     public User(){ }
 
-    public User(string pseudo, string mdp, Role role){
-        Pseudo = pseudo;
-        Mdp = mdp;
-        Role = role;
+    public User(string Username, string Password, Role Role)
+    {
+        this.Username = Username;
+        this.Password = Password;
+        this.Role = Role;
     }
 }

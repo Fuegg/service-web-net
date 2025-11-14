@@ -2,7 +2,16 @@ using System;
 
 namespace GameServerApi.Models;
 
-public class UserUpdate : UserInfo
+public record UserUpdate
 {
-    public Role? Role { get; set; }
+    public string? Username { get; init; }
+    public string? Password { get; init; }
+    public Role? Role { get; init; }
+
+    public UserUpdate(string? username = null, string? password = null, Role? role = null)
+    {
+        Username = username;
+        Password = password;
+        Role = role;
+    }
 }
