@@ -9,36 +9,40 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace GameServerApi.Migrations
 {
-    [DbContext(typeof(UserContext))]
-    [Migration("20251107131543_InitialisationDeLaDB")]
-    partial class InitialisationDeLaDB
+    [DbContext(typeof(ProgressionContext))]
+    [Migration("20251121141210_UpdateProgressionDB")]
+    partial class UpdateProgressionDB
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "9.0.10");
+            modelBuilder.HasAnnotation("ProductVersion", "9.0.11");
 
-            modelBuilder.Entity("GameServerApi.Models.User", b =>
+            modelBuilder.Entity("GameServerApi.Models.Progression", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
-                    b.Property<string>("Mdp")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
+                    b.Property<int>("BestScore")
+                        .HasColumnType("INTEGER");
 
-                    b.Property<string>("Pseudo")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
+                    b.Property<int>("Count")
+                        .HasColumnType("INTEGER");
 
-                    b.Property<int>("Role")
+                    b.Property<int>("Multiplier")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TotalClickValue")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("UserId")
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
 
-                    b.ToTable("Users");
+                    b.ToTable("Progressions");
                 });
 #pragma warning restore 612, 618
         }

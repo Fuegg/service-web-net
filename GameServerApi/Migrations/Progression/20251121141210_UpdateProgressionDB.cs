@@ -2,10 +2,10 @@
 
 #nullable disable
 
-namespace GameServerApi.Migrations.Progression
+namespace GameServerApi.Migrations
 {
     /// <inheritdoc />
-    public partial class InitialisationProgressionDB : Migration
+    public partial class UpdateProgressionDB : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -19,7 +19,8 @@ namespace GameServerApi.Migrations.Progression
                     UserId = table.Column<int>(type: "INTEGER", nullable: false),
                     Count = table.Column<int>(type: "INTEGER", nullable: false),
                     Multiplier = table.Column<int>(type: "INTEGER", nullable: false),
-                    BestScore = table.Column<int>(type: "INTEGER", nullable: false)
+                    BestScore = table.Column<int>(type: "INTEGER", nullable: false),
+                    TotalClickValue = table.Column<int>(type: "INTEGER", nullable: false)
                 },
                 constraints: table =>
                 {

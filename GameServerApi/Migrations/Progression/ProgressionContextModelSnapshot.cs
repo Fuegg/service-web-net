@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 #nullable disable
 
-namespace GameServerApi.Migrations.Progression
+namespace GameServerApi.Migrations
 {
     [DbContext(typeof(ProgressionContext))]
     partial class ProgressionContextModelSnapshot : ModelSnapshot
@@ -29,6 +29,9 @@ namespace GameServerApi.Migrations.Progression
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("Multiplier")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TotalClickValue")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("UserId")
