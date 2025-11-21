@@ -33,6 +33,12 @@ Si vous voulez travailler sur autre chose :
 - en mergeant le travail de develop comme ça vous reparter sur la base de develop
 - si problème dans feature, pas grave
 
+## Update une DB
+- dotnet ef migrations remove -c UserContext
+- dotnet ef migrations add UpdateUserColumns -c UserContext
+- dotnet ef database update -c UserContext
+Si la derniere commande ne fonctionne pas, supprimer la DB et refaire la commande
+
   # A FAIRE
 
   User et Progression sont les seules classes, le reste c'est des records
