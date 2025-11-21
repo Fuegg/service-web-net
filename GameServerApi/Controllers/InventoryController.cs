@@ -12,19 +12,16 @@ public class InventoryController : ControllerBase
     private readonly UserContext _userDb;
     private readonly ItemContext _itemDb;
     private readonly InventoryContext _inventoryDb;
-    private readonly ProgressionContext _progressionDb;
     private readonly HttpClient _httpClient;
 
     public InventoryController(
         UserContext userContext,
         ItemContext itemContext,
-        InventoryContext inventoryContext,
-        ProgressionContext progressionContext)
+        InventoryContext inventoryContext)
     {
         _userDb = userContext;
         _itemDb = itemContext;
         _inventoryDb = inventoryContext;
-        _progressionDb = progressionContext;
         _httpClient = new HttpClient();
     }
 
@@ -105,44 +102,22 @@ public class InventoryController : ControllerBase
         return Ok(inventory);
     }
 
-    // POST: api/Inventory/Buy/{userId}/{itemId}
-    // Achète un objet, met à jour l’inventaire et la progression, et renvoie l’inventaire
     [HttpPost("Buy/{userId}/{itemId}")]
     public async Task<ActionResult<IEnumerable<InventoryEntry>>> BuyItem(int userId, int itemId)
     {
-        // Vérifier l’utilisateur
         var user = await _userDb.Users.FindAsync(userId);
         if (user == null) return BadRequest("USER_NOT_FOUND");
 
-        // Récupérer l’item
         var item = await _itemDb.Items.FindAsync(itemId);
         if (item == null) return BadRequest("ITEM_NOT_FOUND");
 
-        // Récupérer la progression
-        var progression = await _progressionDb.Progressions
-            .SingleOrDefaultAsync(p => p.UserId == userId);
-
-        if (progression == null) return BadRequest("USER_NOT_FOUND");
-
-        // On suppose que progression.Count = “argent” du joueur
-        if (progression.Count < item.Price) return BadRequest("NOT_ENOUGH_MONEY");
-
-        // Vérifier l’inventaire pour cet item
         var entry = await _inventoryDb.Inventories
             .SingleOrDefaultAsync(i => i.UserId == userId && i.ItemId == itemId);
 
         if (entry != null && entry.Quantity >= item.MaxQuantity)
-        {
             return BadRequest("INVENTORY_FULL");
-        }
 
-        // Débiter le prix + augmenter totalClickValue
-        progression.Count -= item.Price;
-        progression.TotalClickValue += item.ClickValue;
-        _progressionDb.Progressions.Update(progression);
-        await _progressionDb.SaveChangesAsync();
-
-        // Ajouter ou augmenter la quantité
+        // Maj inventaire
         if (entry == null)
         {
             var newEntry = new InventoryEntry(0, userId, itemId, 1);
@@ -154,13 +129,14 @@ public class InventoryController : ControllerBase
             _inventoryDb.Inventories.Update(updatedEntry);
         }
 
+        // Sauvegardes
         await _inventoryDb.SaveChangesAsync();
 
-        // Retourner l’inventaire complet de l’utilisateur
         var userInventory = await _inventoryDb.Inventories
             .Where(i => i.UserId == userId)
             .ToListAsync();
 
         return Ok(userInventory);
     }
+
 }
