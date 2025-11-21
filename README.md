@@ -7,11 +7,8 @@ Marin CHAUVET F2
 Dylan FLOTTE F5
 
 ## Utilisateurs :
-  "pseudo": "dylan",  
-  "mdp": "abc123"
-
-  "pseudo": "allan",  
-  "mdp": "123abc"
+  "pseudo": "fieg",  
+  "mdp": "123"
 
 ## IMPORTANT :
 

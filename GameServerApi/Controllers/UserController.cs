@@ -33,12 +33,12 @@ public class UserController : ControllerBase
     [HttpPost("Register")]
     public async Task<ActionResult<User>> Register([FromBody] UserInfo userInfo)
     {
-        if (await _db.Users.AnyAsync(u => u.Username == userInfo.Pseudo))
+        if (await _db.Users.AnyAsync(u => u.Username == userInfo.Username))
         {
-            return Conflict("Pseudo already exists");
+            return Conflict("Username already exists");
         }
-        var newUser = new User(userInfo.Pseudo, "", Role.User);
-        newUser.Password = _passwordService.HashPassword(newUser, userInfo.Mdp);
+        var newUser = new User(userInfo.Username, "", Role.User);
+        newUser.Password = _passwordService.HashPassword(newUser, userInfo.Password);
         _db.Users.Add(newUser);
         await _db.SaveChangesAsync();
         return CreatedAtAction(nameof(GetUser), new { id = newUser.Id }, newUser);
@@ -48,11 +48,11 @@ public class UserController : ControllerBase
     [HttpPost("Login")]
     public async Task<ActionResult<UserPublic>> Login([FromBody] UserInfo userInfo)
     {
-        var user = await _db.Users.FirstOrDefaultAsync(u => u.Username == userInfo.Pseudo);
-        if (user == null) return Unauthorized("Pseudo et mot de passe incorrecte");
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Username == userInfo.Username);
+        if (user == null) return Unauthorized("Username et mot de passe incorrecte");
 
-        bool isPasswordValid = _passwordService.VerifyPassword(user, user.Password, userInfo.Mdp);
-        if (!isPasswordValid) return Unauthorized("Pseudo et mot de passe incorrecte");
+        bool isPasswordValid = _passwordService.VerifyPassword(user, user.Password, userInfo.Password);
+        if (!isPasswordValid) return Unauthorized("Username et mot de passe incorrecte");
 
         var userPublic = new UserPublic(user.Id, user.Username, user.Role);
         return Ok(userPublic);
