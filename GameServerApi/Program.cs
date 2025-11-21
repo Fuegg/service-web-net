@@ -15,6 +15,8 @@ public class Program
 
         builder.Services.AddControllers();
         builder.Services.AddDbContext<UserContext>();
+        builder.Services.AddDbContext<ItemContext>();
+        builder.Services.AddDbContext<InventoryContext>();
         builder.Services.AddSingleton<PasswordService>();
         builder.Services.AddOpenApi();
         builder.Services.AddCors(options =>
