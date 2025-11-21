@@ -7,11 +7,11 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 #nullable disable
 
-namespace GameServerApi.Migrations.Progression
+namespace GameServerApi.Migrations.User
 {
-    [DbContext(typeof(ProgressionContext))]
-    [Migration("20251121130928_InitialisationProgressionDB")]
-    partial class InitialisationProgressionDB
+    [DbContext(typeof(UserContext))]
+    [Migration("20251121142237_UpdateUserDB")]
+    partial class UpdateUserDB
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -19,27 +19,26 @@ namespace GameServerApi.Migrations.Progression
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "9.0.11");
 
-            modelBuilder.Entity("GameServerApi.Models.Progression", b =>
+            modelBuilder.Entity("GameServerApi.Models.User", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
-                    b.Property<int>("BestScore")
+                    b.Property<string>("Password")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Role")
                         .HasColumnType("INTEGER");
 
-                    b.Property<int>("Count")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int>("Multiplier")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int>("UserId")
-                        .HasColumnType("INTEGER");
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
                     b.HasKey("Id");
 
-                    b.ToTable("Progressions");
+                    b.ToTable("Users");
                 });
 #pragma warning restore 612, 618
         }

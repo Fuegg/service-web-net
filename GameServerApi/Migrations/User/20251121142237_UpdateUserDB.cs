@@ -2,10 +2,10 @@
 
 #nullable disable
 
-namespace GameServerApi.Migrations
+namespace GameServerApi.Migrations.User
 {
     /// <inheritdoc />
-    public partial class InitialisationDeLaDB : Migration
+    public partial class UpdateUserDB : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -16,8 +16,8 @@ namespace GameServerApi.Migrations
                 {
                     Id = table.Column<int>(type: "INTEGER", nullable: false)
                         .Annotation("Sqlite:Autoincrement", true),
-                    Pseudo = table.Column<string>(type: "TEXT", nullable: false),
-                    Mdp = table.Column<string>(type: "TEXT", nullable: false),
+                    Username = table.Column<string>(type: "TEXT", nullable: false),
+                    Password = table.Column<string>(type: "TEXT", nullable: false),
                     Role = table.Column<int>(type: "INTEGER", nullable: false)
                 },
                 constraints: table =>
