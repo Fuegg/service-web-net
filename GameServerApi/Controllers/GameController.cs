@@ -26,7 +26,7 @@ public class GameController : ControllerBase
 
         // augmenter le compteur selon le multiplicateur
         progression.Count += progression.Multiplier;
-        progression.TotalClickValue *= progression.Multiplier;
+        progression.TotalClickValue += progression.Multiplier;
         // mettre à jour le meilleur score
         if (progression.Count > progression.BestScore)
         {
