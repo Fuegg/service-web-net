@@ -10,15 +10,12 @@ public record Item
     public int MaxQuantity { get; init; }
     public int ClickValue { get; init; }
 
-    public int TotalClickValue { get; init; }
-
-    public Item(int id, string name, int price, int maxQuantity, int clickValue, int totalClickValue)
+    public Item(int id, string name, int price, int maxQuantity, int clickValue)
     {
         Id = id;
         Name = name;
         Price = price;
         MaxQuantity = maxQuantity;
         ClickValue = clickValue;
-        TotalClickValue = totalClickValue;
     }
 }
