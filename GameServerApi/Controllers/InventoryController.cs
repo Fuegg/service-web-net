@@ -9,12 +9,22 @@ namespace GameServerApi.Controllers;
 [ApiController]
 public class InventoryController : ControllerBase
 {
-    private readonly UserContext _db;
+    private readonly UserContext _userDb;
+    private readonly ItemContext _itemDb;
+    private readonly InventoryContext _inventoryDb;
+    private readonly ProgressionContext _progressionDb;
     private readonly HttpClient _httpClient;
 
-    public InventoryController(UserContext ctx)
+    public InventoryController(
+        UserContext userContext,
+        ItemContext itemContext,
+        InventoryContext inventoryContext,
+        ProgressionContext progressionContext)
     {
-        _db = ctx;
+        _userDb = userContext;
+        _itemDb = itemContext;
+        _inventoryDb = inventoryContext;
+        _progressionDb = progressionContext;
         _httpClient = new HttpClient();
     }
 
@@ -36,9 +46,11 @@ public class InventoryController : ControllerBase
         try
         {
             // Vider inventaires + items
-            _db.Inventories.RemoveRange(_db.Inventories);
-            _db.Items.RemoveRange(_db.Items);
-            await _db.SaveChangesAsync();
+            _inventoryDb.Inventories.RemoveRange(_inventoryDb.Inventories);
+            await _inventoryDb.SaveChangesAsync();
+
+            _itemDb.Items.RemoveRange(_itemDb.Items);
+            await _itemDb.SaveChangesAsync();
 
             // Récupérer le JSON distant
             var response = await _httpClient.GetAsync("https://csharp.nouvet.fr/front4/items.json");
@@ -55,12 +67,12 @@ public class InventoryController : ControllerBase
             if (remoteItems == null || remoteItems.Count == 0) return BadRequest("SEED_FAILED");
 
             // Mapper vers tes entités Item
-            var items = remoteItems.Select(i =>
-                new Item(i.id, i.name, i.price, i.maxQuantity, i.clickValue)
-            ).ToList();
+            var items = remoteItems
+                .Select(i => new Item(i.id, i.name, i.price, i.maxQuantity, i.clickValue))
+                .ToList();
 
-            await _db.Items.AddRangeAsync(items);
-            await _db.SaveChangesAsync();
+            await _itemDb.Items.AddRangeAsync(items);
+            await _itemDb.SaveChangesAsync();
 
             return Ok(true);
         }
@@ -75,7 +87,7 @@ public class InventoryController : ControllerBase
     [HttpGet("Items")]
     public async Task<ActionResult<IEnumerable<Item>>> GetItems()
     {
-        var items = await _db.Items.ToListAsync();
+        var items = await _itemDb.Items.ToListAsync();
         if (items.Count == 0) return NotFound("NO_ITEMS");
         return Ok(items);
     }
@@ -85,11 +97,11 @@ public class InventoryController : ControllerBase
     [HttpGet("UserInventory/{userId}")]
     public async Task<ActionResult<IEnumerable<InventoryEntry>>> GetUserInventory(int userId)
     {
-        var inventory = await _db.Inventories
+        var inventory = await _inventoryDb.Inventories
             .Where(i => i.UserId == userId)
             .ToListAsync();
 
-        // La spec ne demande pas d’erreur si vide → on renvoie juste un tableau vide
+        // Si vide → juste []
         return Ok(inventory);
     }
 
@@ -99,15 +111,15 @@ public class InventoryController : ControllerBase
     public async Task<ActionResult<IEnumerable<InventoryEntry>>> BuyItem(int userId, int itemId)
     {
         // Vérifier l’utilisateur
-        var user = await _db.Users.FindAsync(userId);
+        var user = await _userDb.Users.FindAsync(userId);
         if (user == null) return BadRequest("USER_NOT_FOUND");
 
         // Récupérer l’item
-        var item = await _db.Items.FindAsync(itemId);
+        var item = await _itemDb.Items.FindAsync(itemId);
         if (item == null) return BadRequest("ITEM_NOT_FOUND");
 
         // Récupérer la progression
-        var progression = await _db.Progressions
+        var progression = await _progressionDb.Progressions
             .SingleOrDefaultAsync(p => p.UserId == userId);
 
         if (progression == null) return BadRequest("USER_NOT_FOUND");
@@ -116,7 +128,7 @@ public class InventoryController : ControllerBase
         if (progression.Count < item.Price) return BadRequest("NOT_ENOUGH_MONEY");
 
         // Vérifier l’inventaire pour cet item
-        var entry = await _db.Inventories
+        var entry = await _inventoryDb.Inventories
             .SingleOrDefaultAsync(i => i.UserId == userId && i.ItemId == itemId);
 
         if (entry != null && entry.Quantity >= item.MaxQuantity)
@@ -127,24 +139,25 @@ public class InventoryController : ControllerBase
         // Débiter le prix + augmenter totalClickValue
         progression.Count -= item.Price;
         progression.TotalClickValue += item.ClickValue;
-        _db.Progressions.Update(progression);
+        _progressionDb.Progressions.Update(progression);
+        await _progressionDb.SaveChangesAsync();
 
         // Ajouter ou augmenter la quantité
         if (entry == null)
         {
             var newEntry = new InventoryEntry(0, userId, itemId, 1);
-            await _db.Inventories.AddAsync(newEntry);
+            await _inventoryDb.Inventories.AddAsync(newEntry);
         }
         else
         {
             var updatedEntry = entry with { Quantity = entry.Quantity + 1 };
-            _db.Inventories.Update(updatedEntry);
+            _inventoryDb.Inventories.Update(updatedEntry);
         }
 
-        await _db.SaveChangesAsync();
+        await _inventoryDb.SaveChangesAsync();
 
         // Retourner l’inventaire complet de l’utilisateur
-        var userInventory = await _db.Inventories
+        var userInventory = await _inventoryDb.Inventories
             .Where(i => i.UserId == userId)
             .ToListAsync();
 
