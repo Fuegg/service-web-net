@@ -38,6 +38,7 @@ public class GameController : ControllerBase
 
         // mettre à jour le meilleur score à chaque click
         progression.BestScore = Math.Max(progression.BestScore, progression.Count);
+        Console.WriteLine($"User {id} clicked: +{increment} (Total: {progression.Count}, Multiplier: {progression.Multiplier}, ItemBonus: {itemBonus}), BestScore: {progression.BestScore}");
 
         await _db.SaveChangesAsync();
 
@@ -174,7 +175,7 @@ public class GameController : ControllerBase
         var response = new BestScoreResponse
         {
             UserId = bestProgression.UserId,
-            BestScore = bestProgression.BestScore
+            BestScore = bestProgression.BestScore   
         };
         return Ok(response);
     }
