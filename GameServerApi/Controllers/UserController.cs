@@ -81,7 +81,7 @@ public class UserController : ControllerBase
         if (user == null) return NotFound();
         _db.Users.Remove(user);
         await _db.SaveChangesAsync();
-        return NoContent();
+        return Ok(true);
     }
 
     //GET: api/User/All
