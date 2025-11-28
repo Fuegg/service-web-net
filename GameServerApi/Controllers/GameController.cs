@@ -32,10 +32,11 @@ public class GameController : ControllerBase
         var itemBonus = progression.TotalClickValue;
 
         // augmenter le compteur selon le multiplicateur + bonus items
-        var increment = progression.Multiplier + itemBonus;
+        var increment = progression.Multiplier * itemBonus;
+        increment += progression.Multiplier; // ajouter le clic de base
         progression.Count += increment;
 
-        // mettre à jour le meilleur score à CHAQUE click
+        // mettre à jour le meilleur score à chaque click
         progression.BestScore = Math.Max(progression.BestScore, progression.Count);
 
         await _db.SaveChangesAsync();
