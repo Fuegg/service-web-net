@@ -125,7 +125,15 @@ public class InventoryController : ControllerBase
         }
         else
         {
-            var updatedEntry = entry with { Quantity = entry.Quantity + 1 };
+            // InventoryEntry est immuable (record) — éviter de créer une nouvelle instance
+            // tout en laissant l'ancienne instance trackée, ce qui provoque un conflit.
+            // Solution : détacher l'instance trackée puis attacher la nouvelle avec la quantité mise à jour.
+            var updatedEntry = new InventoryEntry(entry.Id, entry.UserId, entry.ItemId, entry.Quantity + 1);
+
+            // Détacher l'ancienne instance suivie par le DbContext
+            _inventoryDb.Entry(entry).State = EntityState.Detached;
+
+            // Attacher/mettre à jour la nouvelle instance
             _inventoryDb.Inventories.Update(updatedEntry);
         }
 
