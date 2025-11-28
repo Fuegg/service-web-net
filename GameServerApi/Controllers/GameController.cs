@@ -1,11 +1,14 @@
-﻿using Microsoft.AspNetCore.Mvc;
-using GameServerApi.Models;
+﻿using GameServerApi.Models;
 using GameServerApi.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 
 
 namespace GameServerApi.Controllers;
 
+[Authorize]
 [Route("api/[controller]")]
 [ApiController]
 public class GameController : ControllerBase
@@ -22,33 +25,27 @@ public class GameController : ControllerBase
     }
 
     //GET: api/Game/Click/{id}
-    [HttpGet("Click/{id}")]
-    public async Task<ActionResult<ClickResponse>> Click(int id)
+    [HttpGet("Click")]
+    public async Task<ActionResult<ClickResponse>> Click()
     {
-        var progression = await _db.Progressions.FirstOrDefaultAsync(p => p.UserId == id);
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized("Token invalide");
+
+        var progression = await _db.Progressions.FirstOrDefaultAsync(p => p.UserId == userId.Value);
         if (progression == null) return NotFound(new ErrorResponse("User does not have a progression", "NO_PROGRESSION"));
 
-        // Utiliser la valeur TotalClickValue déjà calculée lors des achats
         var itemBonus = progression.TotalClickValue;
-
-        // augmenter le compteur selon le multiplicateur + bonus items
-        var increment = progression.Multiplier * itemBonus;
-        increment += progression.Multiplier; // ajouter le clic de base
+        var increment = progression.Multiplier * itemBonus + progression.Multiplier;
         progression.Count += increment;
-
-        // mettre à jour le meilleur score à chaque click
         progression.BestScore = Math.Max(progression.BestScore, progression.Count);
-        Console.WriteLine($"User {id} clicked: +{increment} (Total: {progression.Count}, Multiplier: {progression.Multiplier}, ItemBonus: {itemBonus}), BestScore: {progression.BestScore}");
 
         await _db.SaveChangesAsync();
 
-        var response = new ClickResponse
+        return Ok(new ClickResponse
         {
             Count = progression.Count,
             Multiplier = progression.Multiplier
-        };
-
-        return Ok(response);
+        });
     }
 
     public class ClickResponse
@@ -58,102 +55,88 @@ public class GameController : ControllerBase
     }
 
     //GET: api/Game/Progression/{id}
-    [HttpGet("Progression/{id}")]
-    public async Task<ActionResult<Progression>> Progression(int id)
+    [HttpGet("Progression")]
+    public async Task<ActionResult<Progression>> Progression()
     {
-        var progression = await _db.Progressions.FirstOrDefaultAsync(p => p.UserId == id);
-        if (progression == null) return BadRequest(new ErrorResponse("User does not have a progression", "NO_PROGRESSION"));
-        return Ok(progression);
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized("Token invalide");
 
+        var progression = await _db.Progressions.FirstOrDefaultAsync(p => p.UserId == userId.Value);
+        if (progression == null) return BadRequest(new ErrorResponse("User does not have a progression", "NO_PROGRESSION"));
+
+        return Ok(progression);
     }
 
     //GET: api/Game/Initialize/{id}
-    [HttpGet("Initialize/{id}")]
-    public async Task<ActionResult<Progression>> Initialize(int id)
+    [HttpGet("Initialize")]
+    public async Task<ActionResult<Progression>> Initialize()
     {
-        var existingProgression = await _db.Progressions.FirstOrDefaultAsync(p => p.UserId == id);
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized("Token invalide");
+
+        var existingProgression = await _db.Progressions.FirstOrDefaultAsync(p => p.UserId == userId.Value);
         if (existingProgression != null)
-        {
             return BadRequest(new ErrorResponse("User already has a progression", "PROGRESSION_EXISTS"));
-        }
+
         var newProgression = new Progression
         {
-            UserId = id,
+            UserId = userId.Value,
             Count = 0,
             Multiplier = 1,
             BestScore = 0,
             TotalClickValue = 0
         };
+
         _db.Progressions.Add(newProgression);
-        try
-        {
-            await _db.SaveChangesAsync();
-        }
-        catch (Exception)
-        {
-            return BadRequest(new ErrorResponse("Failed to initialize progression", "INITIALIZATION_FAILED"));
-        }
+        await _db.SaveChangesAsync();
+
         return Ok(newProgression);
     }
 
     //POST: api/Game/Reset/{id}
-    [HttpPost("Reset/{id}")]
-    public async Task<ActionResult<Progression>> Reset(int id)
+    [HttpPost("Reset")]
+    public async Task<ActionResult<Progression>> Reset()
     {
-        var progression = await _db.Progressions.FirstOrDefaultAsync(p => p.UserId == id);
-        if (progression == null)
-        {
-            return BadRequest(new ErrorResponse("User does not have a progression", "NO_PROGRESSION"));
-        }
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized("Token invalide");
+
+        var progression = await _db.Progressions.FirstOrDefaultAsync(p => p.UserId == userId.Value);
+        if (progression == null) return BadRequest(new ErrorResponse("User does not have a progression", "NO_PROGRESSION"));
 
         var cost = (int)Math.Ceiling(100 * Math.Pow(1.5, progression.Multiplier - 1));
-        if (progression.Count < cost)
-        {
-            return BadRequest(new ErrorResponse("Not enough clicks to reset", "INSUFFICIENT_CLICKS"));
-        }
+        if (progression.Count < cost) return BadRequest(new ErrorResponse("Not enough clicks to reset", "INSUFFICIENT_CLICKS"));
 
-        // supprimer l'inventaire de l'utilisateur lors du reset
-        try
+        var inventories = await _inventoryDb.Inventories
+            .Where(i => i.UserId == userId.Value)
+            .ToListAsync();
+        if (inventories.Count > 0)
         {
-            var inventories = await _inventoryDb.Inventories
-                .Where(i => i.UserId == id)
-                .ToListAsync();
-            if (inventories.Count > 0)
-            {
-                _inventoryDb.Inventories.RemoveRange(inventories);
-                await _inventoryDb.SaveChangesAsync();
-            }
-        }
-        catch (Exception)
-        {
-            return BadRequest(new ErrorResponse("Failed to reset inventory", "INVENTORY_RESET_FAILED"));
+            _inventoryDb.Inventories.RemoveRange(inventories);
+            await _inventoryDb.SaveChangesAsync();
         }
 
         progression.Count = 0;
         progression.Multiplier += 1;
         progression.TotalClickValue = 0;
         await _db.SaveChangesAsync();
-        return Ok(progression);
 
+        return Ok(progression);
     }
 
+
     //GET: api/Game/ResetCost/{id}
-    [HttpGet("ResetCost/{id}")]
-    public async Task<ActionResult<ResetCostResponse>> ResetCost(int id)
+    [HttpGet("ResetCost")]
+    public async Task<ActionResult<ResetCostResponse>> ResetCost()
     {
-        var progression = await _db.Progressions.FirstOrDefaultAsync(p => p.UserId == id);
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized("Token invalide");
+
+        var progression = await _db.Progressions.FirstOrDefaultAsync(p => p.UserId == userId.Value);
         if (progression == null)
-        {
             return BadRequest(new ErrorResponse("User does not have a progression", "NO_PROGRESSION"));
-        }
 
         var cost = (int)Math.Ceiling(100 * Math.Pow(1.5, progression.Multiplier - 1));
-        var response = new ResetCostResponse
-        {
-            Cost = cost
-        };
-
-        return Ok(response);
+        return Ok(new ResetCostResponse { Cost = cost });
     }
 
     public class ResetCostResponse
@@ -178,6 +161,17 @@ public class GameController : ControllerBase
             BestScore = bestProgression.BestScore   
         };
         return Ok(response);
+    }
+
+    // Helper pour récupérer l'ID depuis le JWT
+    private int? GetUserId()
+    {
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier);
+        if (userIdClaim == null || !int.TryParse(userIdClaim.Value, out int userId))
+        {
+            return null;
+        }
+        return userId;
     }
 
     public class BestScoreResponse
