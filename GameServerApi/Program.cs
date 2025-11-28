@@ -36,11 +36,6 @@ public class Program
 
         // JWT Authentication
         var jwtSecret = builder.Configuration["Jwt:Secret"];
-        var jwtIssuer = builder.Configuration["Jwt:Issuer"];
-        var jwtAudience = builder.Configuration["Jwt:Audience"];
-
-        if (string.IsNullOrEmpty(jwtSecret))
-            throw new InvalidOperationException("La clé secrète JWT n'est pas configurée dans appsettings.json");
 
         builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(options =>
@@ -50,8 +45,8 @@ public class Program
                     ClockSkew = TimeSpan.FromMinutes(10),
                     ValidateLifetime = true,
                     ValidateIssuerSigningKey = true,
-                    ValidAudience = jwtAudience,
-                    ValidIssuer = jwtIssuer,
+                    ValidAudience = "localhost:5000", // Qui peut utiliser le token ici c'est notre API
+                    ValidIssuer = "localhost:5000", // Qui émet le token ici c'est notre API
                     IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret)),
                     RoleClaimType = ClaimTypes.Role
                 };
