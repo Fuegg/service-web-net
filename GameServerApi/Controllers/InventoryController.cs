@@ -12,16 +12,19 @@ public class InventoryController : ControllerBase
     private readonly UserContext _userDb;
     private readonly ItemContext _itemDb;
     private readonly InventoryContext _inventoryDb;
+    private readonly ProgressionContext _progressionDb;
     private readonly HttpClient _httpClient;
 
     public InventoryController(
         UserContext userContext,
         ItemContext itemContext,
-        InventoryContext inventoryContext)
+        InventoryContext inventoryContext,
+        ProgressionContext progressionContext)
     {
         _userDb = userContext;
         _itemDb = itemContext;
         _inventoryDb = inventoryContext;
+        _progressionDb = progressionContext;
         _httpClient = new HttpClient();
     }
 
@@ -140,11 +143,44 @@ public class InventoryController : ControllerBase
         // Sauvegardes
         await _inventoryDb.SaveChangesAsync();
 
-        var userInventory = await _inventoryDb.Inventories
+        // Mettre à jour TotalClickValue dans Progression (somme clickValue * quantité)
+        try
+        {
+            var userInventory = await _inventoryDb.Inventories
+                .Where(i => i.UserId == userId)
+                .ToListAsync();
+
+            var itemIds = userInventory.Select(i => i.ItemId).Distinct().ToList();
+            var itemMap = await _itemDb.Items
+                .Where(it => itemIds.Contains(it.Id))
+                .ToDictionaryAsync(it => it.Id, it => it.ClickValue);
+
+            var totalClickValue = 0;
+            foreach (var inv in userInventory)
+            {
+                if (itemMap.TryGetValue(inv.ItemId, out var cv))
+                {
+                    totalClickValue += cv * inv.Quantity;
+                }
+            }
+
+            var progression = await _progressionDb.Progressions.FirstOrDefaultAsync(p => p.UserId == userId);
+            if (progression != null)
+            {
+                progression.TotalClickValue = totalClickValue;
+                await _progressionDb.SaveChangesAsync();
+            }
+        }
+        catch
+        {
+            // ignore; don't fail the purchase if progression update fails
+        }
+
+        var userInventoryResult = await _inventoryDb.Inventories
             .Where(i => i.UserId == userId)
             .ToListAsync();
 
-        return Ok(userInventory);
+        return Ok(userInventoryResult);
     }
 
 }

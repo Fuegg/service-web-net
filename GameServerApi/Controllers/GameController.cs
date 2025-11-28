@@ -11,10 +11,14 @@ namespace GameServerApi.Controllers;
 public class GameController : ControllerBase
 {
     private readonly ProgressionContext _db;
+    private readonly InventoryContext _inventoryDb;
+    private readonly ItemContext _itemDb;
 
-    public GameController(ProgressionContext ctx)
+    public GameController(ProgressionContext ctx, InventoryContext inventoryDb, ItemContext itemDb)
     {
         _db = ctx;
+        _inventoryDb = inventoryDb;
+        _itemDb = itemDb;
     }
 
     //GET: api/Game/Click/{id}
@@ -24,14 +28,15 @@ public class GameController : ControllerBase
         var progression = await _db.Progressions.FirstOrDefaultAsync(p => p.UserId == id);
         if (progression == null) return NotFound(new ErrorResponse("User does not have a progression", "NO_PROGRESSION"));
 
-        // augmenter le compteur selon le multiplicateur
-        progression.Count += progression.Multiplier;
-        progression.TotalClickValue += progression.Multiplier;
-        // mettre à jour le meilleur score
-        if (progression.Count > progression.BestScore)
-        {
-            progression.BestScore = progression.Count;
-        }
+        // Utiliser la valeur TotalClickValue déjà calculée lors des achats
+        var itemBonus = progression.TotalClickValue;
+
+        // augmenter le compteur selon le multiplicateur + bonus items
+        var increment = progression.Multiplier + itemBonus;
+        progression.Count += increment;
+
+        // mettre à jour le meilleur score à CHAQUE click
+        progression.BestScore = Math.Max(progression.BestScore, progression.Count);
 
         await _db.SaveChangesAsync();
 
@@ -74,7 +79,8 @@ public class GameController : ControllerBase
             UserId = id,
             Count = 0,
             Multiplier = 1,
-            BestScore = 0
+            BestScore = 0,
+            TotalClickValue = 0
         };
         _db.Progressions.Add(newProgression);
         try
@@ -102,6 +108,23 @@ public class GameController : ControllerBase
         if (progression.Count < cost)
         {
             return BadRequest(new ErrorResponse("Not enough clicks to reset", "INSUFFICIENT_CLICKS"));
+        }
+
+        // supprimer l'inventaire de l'utilisateur lors du reset
+        try
+        {
+            var inventories = await _inventoryDb.Inventories
+                .Where(i => i.UserId == id)
+                .ToListAsync();
+            if (inventories.Count > 0)
+            {
+                _inventoryDb.Inventories.RemoveRange(inventories);
+                await _inventoryDb.SaveChangesAsync();
+            }
+        }
+        catch (Exception)
+        {
+            return BadRequest(new ErrorResponse("Failed to reset inventory", "INVENTORY_RESET_FAILED"));
         }
 
         progression.Count = 0;
