@@ -1,6 +1,7 @@
-using Microsoft.AspNetCore.Mvc;
 using GameServerApi.Models;
 using GameServerApi.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 
@@ -8,15 +9,19 @@ namespace GameServerApi.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
+[Authorize]
 public class UserController : ControllerBase
 {
     private readonly UserContext _db;
     private readonly PasswordService _passwordService;
+    private readonly JwtService _jwtService;
 
-    public UserController(UserContext ctx, PasswordService passwordService )
+
+    public UserController(UserContext ctx, PasswordService passwordService, JwtService jwtService )
     {
         _db = ctx;
         _passwordService = passwordService;
+        _jwtService = jwtService;
     }
 
     //GET: api/User/{id}
@@ -31,21 +36,26 @@ public class UserController : ControllerBase
 
     //POST: api/User/Register
     [HttpPost("Register")]
-    public async Task<ActionResult<User>> Register([FromBody] UserInfo userInfo)
+    [AllowAnonymous]
+    public async Task<ActionResult> Register([FromBody] UserInfo userInfo)
     {
         if (await _db.Users.AnyAsync(u => u.Username == userInfo.Username))
-        {
             return Conflict("Username already exists");
-        }
+
         var newUser = new User(userInfo.Username, "", Role.User);
         newUser.Password = _passwordService.HashPassword(newUser, userInfo.Password);
+
         _db.Users.Add(newUser);
         await _db.SaveChangesAsync();
-        return CreatedAtAction(nameof(GetUser), new { id = newUser.Id }, newUser);
+
+        var token = _jwtService.GenerateToken(newUser);
+
+        return Ok(new { token = token, user = UserPublic.FromUser(newUser) });
     }
 
     //POST: api/User/Login
     [HttpPost("Login")]
+    [AllowAnonymous]
     public async Task<ActionResult<UserPublic>> Login([FromBody] UserInfo userInfo)
     {
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Username == userInfo.Username);
@@ -54,12 +64,15 @@ public class UserController : ControllerBase
         bool isPasswordValid = _passwordService.VerifyPassword(user, user.Password, userInfo.Password);
         if (!isPasswordValid) return Unauthorized("Username et mot de passe incorrecte");
 
-        var userPublic = new UserPublic(user.Id, user.Username, user.Role);
-        return Ok(userPublic);
+
+        var token = _jwtService.GenerateToken(user);
+
+        return Ok(new { token = token, user = UserPublic.FromUser(user) });
     }
 
     //PUT: api/User/{id}
     [HttpPut("{id}")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult> UpdateUser(int id, [FromBody] UserUpdate userUpdate)
     {
         var user = await _db.Users.FindAsync(id);
@@ -75,6 +88,7 @@ public class UserController : ControllerBase
 
     //DELETE: api/User/{id}
     [HttpDelete("{id}")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult> DeleteUser(int id)
     {
         var user = await _db.Users.FindAsync(id);
@@ -96,6 +110,7 @@ public class UserController : ControllerBase
 
     //GET: api/User/AllAdmin
     [HttpGet("AllAdmin")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<IEnumerable<UserPublic>>> GetAllAdmin()
     {
         var adminPublicList = await _db.Users

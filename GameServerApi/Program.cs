@@ -1,10 +1,12 @@
 using Scalar.AspNetCore;
-using GameServerApi.Models;
-using GameServerApi.Services;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
-using System.Security.Claims;
 using System.Text;
+using System.Security.Claims;
+using GameServerApi.Models;
+using GameServerApi.Services;
+
 
 namespace GameServerApi;
 
@@ -15,6 +17,7 @@ public class Program
         var builder = WebApplication.CreateBuilder(args);
 
         // Add services to the container.
+
         builder.Services.AddControllers();
 
         builder.Services.AddDbContext<UserContext>();
@@ -23,50 +26,43 @@ public class Program
         builder.Services.AddDbContext<InventoryContext>();
 
         builder.Services.AddSingleton<PasswordService>();
-
         builder.Services.AddScoped<JwtService>();
 
         builder.Services.AddOpenApi();
-
         builder.Services.AddCors(options =>
         {
-            options.AddPolicy("AllowAll",
-                builder => builder
-                    .AllowAnyOrigin()
-                    .AllowAnyHeader()
-                    .AllowAnyMethod());
+            options.AddPolicy("AllowAll", builder => builder.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod());
         });
 
-        var jwtSection = builder.Configuration.GetSection("Jwt");
-        var secret = jwtSection["Secret"];
+        // JWT Authentication
+        var jwtSecret = builder.Configuration["Jwt:Secret"];
+        var jwtIssuer = builder.Configuration["Jwt:Issuer"];
+        var jwtAudience = builder.Configuration["Jwt:Audience"];
 
-        if (string.IsNullOrEmpty(secret))
-            throw new InvalidOperationException("La clé secrète JWT (Jwt:Secret) n'est pas configurée.");
+        if (string.IsNullOrEmpty(jwtSecret))
+            throw new InvalidOperationException("La cl secrte JWT n'est pas configure dans appsettings.json");
 
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret));
-
-        builder.Services
-            .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+        builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(options =>
             {
                 options.TokenValidationParameters = new TokenValidationParameters
                 {
-                    ClockSkew = TimeSpan.FromMinutes(10),      // Tolérance expiration
-                    ValidateLifetime = true,                   // Vérifie exp
-                    ValidateIssuerSigningKey = true,           // Vérifie signature
-                    IssuerSigningKey = key,                    // Clé secrète
-
-                    ValidateIssuer = true,
-                    ValidateAudience = true,
-                    ValidIssuer = jwtSection["Issuer"],        // => "Jwt:Issuer"
-                    ValidAudience = jwtSection["Audience"],    // => "Jwt:Audience"
-
-                    RoleClaimType = ClaimTypes.Role            // Claim pour les rôles
+                    ClockSkew = TimeSpan.FromMinutes(10),
+                    ValidateLifetime = true,
+                    ValidateIssuerSigningKey = true,
+                    ValidAudience = jwtAudience,
+                    ValidIssuer = jwtIssuer,
+                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret)),
+                    RoleClaimType = ClaimTypes.Role
                 };
             });
 
+        // Authorization
+        builder.Services.AddAuthorization();
+
         var app = builder.Build();
 
+        // Configure the HTTP request pipeline.
         if (app.Environment.IsDevelopment())
         {
             app.MapOpenApi();
@@ -76,7 +72,6 @@ public class Program
         app.UseCors("AllowAll");
         app.UseAuthentication();
         app.UseAuthorization();
-
         app.MapControllers();
 
         app.Run();
