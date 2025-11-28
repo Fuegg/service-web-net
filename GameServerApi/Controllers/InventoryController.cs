@@ -168,6 +168,7 @@ public class InventoryController : ControllerBase
             if (progression != null)
             {
                 progression.TotalClickValue = totalClickValue;
+                progression.Count -= item.Price; // Déduire le coût de l'achat
                 await _progressionDb.SaveChangesAsync();
             }
         }
