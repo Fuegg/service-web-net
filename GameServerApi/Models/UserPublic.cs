@@ -14,4 +14,10 @@ public record UserPublic
         Username = username;
         Role = role;
     }
+
+    // Méthode de conversion User -> UserPublic
+    public static UserPublic FromUser(User user)
+    {
+        return new UserPublic(user.Id, user.Username, user.Role);
+    }
 }
