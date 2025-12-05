@@ -4,7 +4,7 @@ namespace GameServerApi.Models;
 
 public class UserInfo{
 
-    public required string Pseudo { get; set; }
-    public required string Mdp { get; set; }
+    public required string Username { get; set; }
+    public required string Password { get; set; }
 
 }
