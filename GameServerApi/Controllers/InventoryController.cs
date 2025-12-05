@@ -54,7 +54,6 @@ public class InventoryController : ControllerBase
 
             // Récupérer le JSON distant
             var response = await _httpClient.GetAsync("https://csharp.nouvet.fr/front4/items.json");
-            if (!response.IsSuccessStatusCode) return BadRequest("SEED_FAILED");
 
             var json = await response.Content.ReadAsStringAsync();
 
@@ -64,7 +63,7 @@ public class InventoryController : ControllerBase
             };
 
             var remoteItems = JsonSerializer.Deserialize<List<ItemDto>>(json, options);
-            if (remoteItems == null || remoteItems.Count == 0) return BadRequest("SEED_FAILED");
+            if (remoteItems == null || remoteItems.Count == 0) return BadRequest(new ErrorResponse("Failed to parse remote items", "SEED_FAILED"));
 
             // Mapper vers tes entités Item
             var items = remoteItems
@@ -78,7 +77,7 @@ public class InventoryController : ControllerBase
         }
         catch
         {
-            return BadRequest("SEED_FAILED");
+            return BadRequest(new ErrorResponse("Failed to seed inventory", "SEED_FAILED"));
         }
     }
 
@@ -88,7 +87,7 @@ public class InventoryController : ControllerBase
     public async Task<ActionResult<IEnumerable<Item>>> GetItems()
     {
         var items = await _itemDb.Items.ToListAsync();
-        if (items.Count == 0) return NotFound("NO_ITEMS");
+        if (items.Count == 0) return NotFound(new ErrorResponse("No items found", "NO_ITEMS"));
         return Ok(items);
     }
 
@@ -109,16 +108,23 @@ public class InventoryController : ControllerBase
     public async Task<ActionResult<IEnumerable<InventoryEntry>>> BuyItem(int userId, int itemId)
     {
         var user = await _userDb.Users.FindAsync(userId);
-        if (user == null) return BadRequest("USER_NOT_FOUND");
+        if (user == null) return BadRequest(new ErrorResponse("User not found", "USER_NOT_FOUND"));
 
         var item = await _itemDb.Items.FindAsync(itemId);
-        if (item == null) return BadRequest("ITEM_NOT_FOUND");
+        if (item == null) return BadRequest(new ErrorResponse("Item not found", "ITEM_NOT_FOUND"));
 
         var entry = await _inventoryDb.Inventories
             .SingleOrDefaultAsync(i => i.UserId == userId && i.ItemId == itemId);
 
+        var prog = await _progressionDb.Progressions.FirstOrDefaultAsync(p => p.UserId == userId);
+        if (prog == null) return BadRequest(new ErrorResponse("User does not have a progression", "NO_PROGRESSION"));
+
+        if (prog.Count < item.Price)
+            return BadRequest(new ErrorResponse("Not enough money to buy the item", "NOT_ENOUGH_MONEY"));
+
+
         if (entry != null && entry.Quantity >= item.MaxQuantity)
-            return BadRequest("INVENTORY_FULL");
+            return BadRequest(new ErrorResponse("Inventory is full", "INVENTORY_FULL"));
 
         // Maj inventaire
         if (entry == null)
