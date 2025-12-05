@@ -14,14 +14,15 @@ public class UserController : ControllerBase
 {
     private readonly UserContext _db;
     private readonly PasswordService _passwordService;
-    private readonly JwtService _jwtService;
+    private readonly InventoryContext _inventoryDb;
+    private readonly ProgressionContext _progressionDb;
 
-
-    public UserController(UserContext ctx, PasswordService passwordService, JwtService jwtService )
+    public UserController(UserContext ctx, PasswordService passwordService, InventoryContext inventoryContext, ProgressionContext progressionContext)
     {
         _db = ctx;
         _passwordService = passwordService;
-        _jwtService = jwtService;
+        _inventoryDb = inventoryContext;
+        _progressionDb = progressionContext;
     }
 
     //GET: api/User/{id}
@@ -93,9 +94,40 @@ public class UserController : ControllerBase
     {
         var user = await _db.Users.FindAsync(id);
         if (user == null) return NotFound();
+
+        // Remove inventories belonging to the user
+        try
+        {
+            var userInventories = await _inventoryDb.Inventories.Where(i => i.UserId == id).ToListAsync();
+            if (userInventories.Any())
+            {
+                _inventoryDb.Inventories.RemoveRange(userInventories);
+                await _inventoryDb.SaveChangesAsync();
+            }
+        }
+        catch
+        {
+            // ignore; proceed with best-effort cleanup
+        }
+
+        // Remove progression belonging to the user
+        try
+        {
+            var progression = await _progressionDb.Progressions.FirstOrDefaultAsync(p => p.UserId == id);
+            if (progression != null)
+            {
+                _progressionDb.Progressions.Remove(progression);
+                await _progressionDb.SaveChangesAsync();
+            }
+        }
+        catch
+        {
+            // ignore; proceed with best-effort cleanup
+        }
+
         _db.Users.Remove(user);
         await _db.SaveChangesAsync();
-        return NoContent();
+        return Ok(true);
     }
 
     //GET: api/User/All

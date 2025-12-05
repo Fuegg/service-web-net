@@ -41,4 +41,4 @@ Si la derniere commande ne fonctionne pas, supprimer la DB et refaire la command
 
   # A FAIRE
 
-  User et Progression sont les seules classes, le reste c'est des records
+  IL FAUT CHANGER LES ERREURS QUE CHAUCHAU A FAIT PARCE QU'ELLES SONT NULLES
