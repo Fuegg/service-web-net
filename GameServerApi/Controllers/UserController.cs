@@ -9,7 +9,7 @@ namespace GameServerApi.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
-[Authorize]
+
 public class UserController : ControllerBase
 {
     private readonly UserContext _db;
@@ -26,6 +26,7 @@ public class UserController : ControllerBase
 
     //GET: api/User/{id}
     [HttpGet("{id}")]
+    [Authorize]
     public async Task<ActionResult<UserPublic>> GetUser(int id)
     {
         var user = await _db.Users.FindAsync(id);
@@ -100,6 +101,7 @@ public class UserController : ControllerBase
 
     //GET: api/User/All
     [HttpGet("All")]
+    [Authorize]
     public async Task<ActionResult<IEnumerable<UserPublic>>> GetAllUsers()
     {
         var userPublicList = await _db.Users
@@ -122,6 +124,7 @@ public class UserController : ControllerBase
 
     //GET: api/User/Search/{Name}
     [HttpGet("Search/{name}")]
+    [Authorize]
     public async Task<ActionResult<IEnumerable<UserPublic>>> SearchUsersByName(string name)
     {
         var matchedUsers = await _db.Users

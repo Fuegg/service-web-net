@@ -8,9 +8,10 @@ using System.Security.Claims;
 
 namespace GameServerApi.Controllers;
 
-[Authorize]
+
 [Route("api/[controller]")]
 [ApiController]
+[Authorize]
 public class GameController : ControllerBase
 {
     private readonly ProgressionContext _db;
@@ -24,8 +25,21 @@ public class GameController : ControllerBase
         _itemDb = itemDb;
     }
 
+    // Helper pour récupérer l'ID depuis le JWT
+    private int? GetUserId()
+    {
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier);
+        if (userIdClaim == null || !int.TryParse(userIdClaim.Value, out int userId))
+        {
+            return null;
+        }
+        return userId;
+    }
+
+
     //GET: api/Game/Click/{id}
     [HttpGet("Click")]
+    [Authorize]
     public async Task<ActionResult<ClickResponse>> Click()
     {
         var userId = GetUserId();
@@ -56,6 +70,7 @@ public class GameController : ControllerBase
 
     //GET: api/Game/Progression/{id}
     [HttpGet("Progression")]
+    [Authorize]
     public async Task<ActionResult<Progression>> Progression()
     {
         var userId = GetUserId();
@@ -69,6 +84,7 @@ public class GameController : ControllerBase
 
     //GET: api/Game/Initialize/{id}
     [HttpGet("Initialize")]
+    [Authorize]
     public async Task<ActionResult<Progression>> Initialize()
     {
         var userId = GetUserId();
@@ -95,6 +111,7 @@ public class GameController : ControllerBase
 
     //POST: api/Game/Reset/{id}
     [HttpPost("Reset")]
+    [Authorize]
     public async Task<ActionResult<Progression>> Reset()
     {
         var userId = GetUserId();
@@ -126,6 +143,7 @@ public class GameController : ControllerBase
 
     //GET: api/Game/ResetCost/{id}
     [HttpGet("ResetCost")]
+    [Authorize]
     public async Task<ActionResult<ResetCostResponse>> ResetCost()
     {
         var userId = GetUserId();
@@ -146,6 +164,7 @@ public class GameController : ControllerBase
 
     //GET: api/Game/BestScore
     [HttpGet("BestScore")]
+    [Authorize]
     public async Task<ActionResult<BestScoreResponse>> BestScore()
     {
         var bestProgression = await _db.Progressions
@@ -161,17 +180,6 @@ public class GameController : ControllerBase
             BestScore = bestProgression.BestScore   
         };
         return Ok(response);
-    }
-
-    // Helper pour récupérer l'ID depuis le JWT
-    private int? GetUserId()
-    {
-        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier);
-        if (userIdClaim == null || !int.TryParse(userIdClaim.Value, out int userId))
-        {
-            return null;
-        }
-        return userId;
     }
 
     public class BestScoreResponse
