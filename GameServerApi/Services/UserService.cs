@@ -1,3 +1,4 @@
+using GameServerApi.Exceptions;
 using GameServerApi.Models;
 using System;
 using System.Collections.Generic;
@@ -29,10 +30,10 @@ public class UserService
         _progressionDb = progressionDb;
     }
 
-    public async Task<(bool Success, string? Token, UserPublic? User, string? ErrorCode, string? ErrorMessage)> RegisterAsync(UserInfo userInfo)
+    public async Task<(string Token, UserPublic User)> RegisterAsync(UserInfo userInfo)
     {
         if (await _db.Users.AnyAsync(u => u.Username == userInfo.Username))
-            return (false, null, null, "USERNAME_EXISTS", "Username already exists");
+            throw new GameException("Username already exists", "USERNAME_EXISTS", 409);
 
         var newUser = new User(userInfo.Username, string.Empty, Role.User);
         newUser.Password = _passwordService.HashPassword(newUser, userInfo.Password);
@@ -41,21 +42,21 @@ public class UserService
         await _db.SaveChangesAsync();
 
         var token = _jwtService.GenerateToken(newUser);
-        return (true, token, UserPublic.FromUser(newUser), null, null);
+        return (token, UserPublic.FromUser(newUser));
     }
 
-    public async Task<(bool Success, string? Token, UserPublic? User, string? ErrorCode, string? ErrorMessage)> AuthenticateAsync(UserInfo userInfo)
+    public async Task<(string Token, UserPublic User)> AuthenticateAsync(UserInfo userInfo)
     {
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Username == userInfo.Username);
         if (user == null)
-            return (false, null, null, "AUTH_FAILED", "Username or password incorrect");
+            throw new GameException("Username or password incorrect", "AUTH_FAILED", 401);
 
         var valid = _passwordService.VerifyPassword(user, user.Password, userInfo.Password);
         if (!valid)
-            return (false, null, null, "AUTH_FAILED", "Username or password incorrect");
+            throw new GameException("Username or password incorrect", "AUTH_FAILED", 401);
 
-        var token = _jwt_service_wrapper(user);
-        return (true, token, UserPublic.FromUser(user), null, null);
+        var token = _jwtService.GenerateToken(user);
+        return (token, UserPublic.FromUser(user));
     }
 
     // Retourne null si non trouvé
@@ -76,10 +77,11 @@ public class UserService
             .ToListAsync();
     }
 
-    public async Task<bool> UpdateAsync(int id, UserUpdate update)
+    public async Task UpdateAsync(int id, UserUpdate update)
     {
         var user = await _db.Users.FindAsync(id);
-        if (user == null) return false;
+        if (user == null)
+            throw new GameException("User not found", "USER_NOT_FOUND", 404);
 
         user.Username = update.Username ?? user.Username;
         if (!string.IsNullOrEmpty(update.Password))
@@ -87,16 +89,15 @@ public class UserService
         user.Role = update.Role ?? user.Role;
 
         await _db.SaveChangesAsync();
-        return true;
     }
 
     // Supprime l'utilisateur et effectue un nettoyage best-effort des données liées.
-    public async Task<bool> DeleteAsync(int id)
+    public async Task DeleteAsync(int id)
     {
         var user = await _db.Users.FindAsync(id);
-        if (user == null) return false;
+        if (user == null)
+            throw new GameException("User not found", "USER_NOT_FOUND", 404);
 
-        // cleanup inventories (best-effort)
         try
         {
             var invs = await _inventoryDb.Inventories.Where(i => i.UserId == id).ToListAsync();
@@ -111,7 +112,6 @@ public class UserService
             // ignore best-effort
         }
 
-        // cleanup progression (best-effort)
         try
         {
             var prog = await _progressionDb.Progressions.FirstOrDefaultAsync(p => p.UserId == id);
@@ -128,12 +128,5 @@ public class UserService
 
         _db.Users.Remove(user);
         await _db.SaveChangesAsync();
-        return true;
-    }
-
-    // Helper local pour générer token et garder AuthenticateAsync lisible
-    private string _jwt_service_wrapper(User user)
-    {
-        return _jwtService.GenerateToken(user);
     }
 }

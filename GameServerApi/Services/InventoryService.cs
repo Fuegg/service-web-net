@@ -1,3 +1,4 @@
+using GameServerApi.Exceptions;
 using GameServerApi.Models;
 using System;
 using System.Text.Json;
@@ -41,42 +42,35 @@ namespace GameServerApi.Services
 
         public async Task<bool> SeedAsync()
         {
-            try
-            {
-                _inventoryDb.Inventories.RemoveRange(_inventoryDb.Inventories);
-                await _inventoryDb.SaveChangesAsync();
+            _inventoryDb.Inventories.RemoveRange(_inventoryDb.Inventories);
+            await _inventoryDb.SaveChangesAsync();
 
-                _itemDb.Items.RemoveRange(_itemDb.Items);
-                await _itemDb.SaveChangesAsync();
+            _itemDb.Items.RemoveRange(_itemDb.Items);
+            await _itemDb.SaveChangesAsync();
 
-                var response = await _httpClient.GetAsync("https://csharp.nouvet.fr/front4/items.json");
-                var json = await response.Content.ReadAsStringAsync();
+            var response = await _httpClient.GetAsync("https://csharp.nouvet.fr/front4/items.json");
+            var json = await response.Content.ReadAsStringAsync();
 
-                var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-                var remoteItems = JsonSerializer.Deserialize<List<ItemDto>>(json, options);
-                if (remoteItems == null || remoteItems.Count == 0)
-                    throw new InvalidOperationException("SEED_FAILED: Failed to parse remote items");
+            var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+            var remoteItems = JsonSerializer.Deserialize<List<ItemDto>>(json, options);
+            if (remoteItems == null || remoteItems.Count == 0)
+                throw new GameException("Failed to parse remote items", "SEED_FAILED");
 
-                var items = remoteItems
-                    .Select(i => new Item(i.id, i.name, i.price, i.maxQuantity, i.clickValue))
-                    .ToList();
+            var items = remoteItems
+                .Select(i => new Item(i.id, i.name, i.price, i.maxQuantity, i.clickValue))
+                .ToList();
 
-                await _itemDb.Items.AddRangeAsync(items);
-                await _itemDb.SaveChangesAsync();
+            await _itemDb.Items.AddRangeAsync(items);
+            await _itemDb.SaveChangesAsync();
 
-                return true;
-            }
-            catch (Exception ex)
-            {
-                throw new Exception("SEED_FAILED: " + ex.Message);
-            }
+            return true;
         }
 
         public async Task<List<Item>> GetItemsAsync()
         {
             var items = await _itemDb.Items.ToListAsync();
             if (items == null || items.Count == 0)
-                throw new InvalidOperationException("NO_ITEMS");
+                throw new GameException("No items found", "NO_ITEMS", 404);
             return items;
         }
 
@@ -92,20 +86,25 @@ namespace GameServerApi.Services
         public async Task<List<InventoryEntry>> BuyItemAsync(int userId, int itemId)
         {
             var user = await _userDb.Users.FindAsync(userId);
-            if (user == null) throw new InvalidOperationException("USER_NOT_FOUND");
+            if (user == null)
+                throw new GameException("User not found", "USER_NOT_FOUND", 404);
 
             var item = await _itemDb.Items.FindAsync(itemId);
-            if (item == null) throw new InvalidOperationException("ITEM_NOT_FOUND");
+            if (item == null)
+                throw new GameException("Item not found", "ITEM_NOT_FOUND", 404);
 
             var entry = await _inventoryDb.Inventories
                 .SingleOrDefaultAsync(i => i.UserId == userId && i.ItemId == itemId);
 
             var prog = await _progressionDb.Progressions.FirstOrDefaultAsync(p => p.UserId == userId);
-            if (prog == null) throw new InvalidOperationException("NO_PROGRESSION");
+            if (prog == null)
+                throw new GameException("No progression found", "NO_PROGRESSION", 404);
 
-            if (prog.Count < item.Price) throw new InvalidOperationException("NOT_ENOUGH_MONEY");
+            if (prog.Count < item.Price)
+                throw new GameException("Not enough money", "NOT_ENOUGH_MONEY", 400);
 
-            if (entry != null && entry.Quantity >= item.MaxQuantity) throw new InvalidOperationException("INVENTORY_FULL");
+            if (entry != null && entry.Quantity >= item.MaxQuantity)
+                throw new GameException("Inventory full for this item", "INVENTORY_FULL", 400);
 
             if (entry == null)
             {
