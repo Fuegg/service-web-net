@@ -185,12 +185,22 @@ namespace GameServerApi.Services
         // Récupérer le meilleur score
         public async Task<BestScoreResponse> GetBestScoreAsync()
         {
+            _logger.LogInformation("GetBestScoreAsync appelé pour récupérer le meilleur score global.");
+
             var bestProgression = await _progressionDb.Progressions
                 .OrderByDescending(p => p.BestScore)
                 .FirstOrDefaultAsync();
 
-            if (bestProgression == null)
+            if (bestProgression == null){
+                _logger.LogWarning("Aucune progression trouvée lors de la récupération du meilleur score.");
                 throw new GameException("Aucune progression trouvée", "NO_PROGRESSIONS", 404);
+            }
+
+            _logger.LogInformation(
+                "Meilleur score trouvé : UserId={UserId}, BestScore={BestScore}",
+                bestProgression.UserId,
+                bestProgression.BestScore
+            );
 
             return new BestScoreResponse
             {
