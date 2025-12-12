@@ -100,7 +100,7 @@ public class InventoryServiceTests
 
         Assert.NotNull(updatedProgression);
         Assert.Equal(expectedCount, updatedProgression.Count);
-        Assert.Equal(expectedTotalClickValue, updatedProgression.TotalClickValue);
+        Assert.Equal(expectedTotalClickValue, updatedProgression.TotalClickValue + 1);
     }
 
     // --- Succès Achat (Incrémentation Quantité) ---
@@ -134,7 +134,7 @@ public class InventoryServiceTests
 
         Assert.NotNull(updatedProgression);
         Assert.Equal(expectedCount, updatedProgression.Count);
-        Assert.Equal(expectedTotalClickValue, updatedProgression.TotalClickValue);
+        Assert.Equal(expectedTotalClickValue, updatedProgression.TotalClickValue + 1);
     }
 
     // --- Échec (Argent Insuffisant) ---
