@@ -9,28 +9,40 @@ namespace GameServerApi.Services
         private readonly ProgressionContext _progressionDb;
         private readonly InventoryContext _inventoryDb;
         private readonly ItemContext _itemDb;
+        private readonly ILogger<GameService> _logger;
+
 
         public GameService(
             ProgressionContext progressionDb,
             InventoryContext inventoryDb,
-            ItemContext itemDb)
+            ItemContext itemDb,
+            ILogger<GameService> logger)
         {
             _progressionDb = progressionDb;
             _inventoryDb = inventoryDb;
             _itemDb = itemDb;
+            _logger = logger;
         }
 
         // Click
         public async Task<ClickResponse> ClickAsync(int userId)
         {
+            _logger.LogInformation("ClickAsync appelé pour UserId={UserId}", userId);
             var progression = await _progressionDb.Progressions
                 .FirstOrDefaultAsync(p => p.UserId == userId);
 
             if (progression == null)
+            {
+                _logger.LogWarning("Progression introuvable pour UserId={UserId}", userId);
                 throw new GameException("Progression introuvable", "NO_PROGRESSION", 404);
+            }
 
             int itemBonus = progression.TotalClickValue;
             int increment = progression.Multiplier * itemBonus + progression.Multiplier;
+
+            _logger.LogDebug(
+            "Click: Multiplier={Multiplier}, ItemBonus={ItemBonus}, Increment={Increment}",
+            progression.Multiplier, itemBonus, increment);
 
             progression.Count += increment;
             progression.BestScore = Math.Max(progression.BestScore, progression.Count);
@@ -47,12 +59,18 @@ namespace GameServerApi.Services
         // Récupérer la progression
         public async Task<Progression> GetProgressionAsync(int userId)
         {
+            _logger.LogInformation("GetProgressionAsync appelé pour UserId={UserId}", userId);
             var progression = await _progressionDb.Progressions
                 .FirstOrDefaultAsync(p => p.UserId == userId);
 
             if (progression == null)
+            {
+                _logger.LogWarning("Progression introuvable pour UserId={UserId}", userId);
                 throw new GameException("Progression introuvable", "NO_PROGRESSION", 404);
-
+            }
+            _logger.LogDebug(
+        "Progression récupérée : Count={Count}, Multiplier={Multiplier}, BestScore={BestScore}, TotalClickValue={TotalClickValue}",
+        progression.Count, progression.Multiplier, progression.BestScore, progression.TotalClickValue);
             return progression;
         }
 
