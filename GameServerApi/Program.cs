@@ -27,6 +27,9 @@ public class Program
 
         builder.Services.AddSingleton<PasswordService>();
         builder.Services.AddScoped<JwtService>();
+        builder.Services.AddScoped<UserService>();
+        builder.Services.AddScoped<InventoryService>();
+        builder.Services.AddScoped<GameService>();
 
         builder.Services.AddOpenApi();
         builder.Services.AddCors(options =>
