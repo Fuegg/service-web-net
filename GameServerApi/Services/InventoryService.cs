@@ -43,10 +43,18 @@ namespace GameServerApi.Services
         public async Task<bool> SeedAsync()
         {
             _inventoryDb.Inventories.RemoveRange(_inventoryDb.Inventories);
-            await _inventoryDb.SaveChangesAsync();
-
             _itemDb.Items.RemoveRange(_itemDb.Items);
+
+            var progressions = await _progressionDb.Progressions.ToListAsync();
+            foreach (var progression in progressions)
+            {
+                progression.TotalClickValue = 0;
+            }
+            _progressionDb.UpdateRange(progressions);
+
+            await _inventoryDb.SaveChangesAsync();
             await _itemDb.SaveChangesAsync();
+            await _progressionDb.SaveChangesAsync();
 
             var response = await _httpClient.GetAsync("https://csharp.nouvet.fr/front4/items.json");
             var json = await response.Content.ReadAsStringAsync();
