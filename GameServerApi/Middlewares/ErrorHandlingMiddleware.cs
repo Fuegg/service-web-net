@@ -40,10 +40,15 @@ namespace GameServerApi.Middlewares
 
         private static Task WriteJsonResponseAsync(HttpContext context, int statusCode, ErrorResponse error)
         {
+            var options = new JsonSerializerOptions
+            {
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+            };
+
             context.Response.Clear();
             context.Response.StatusCode = statusCode;
             context.Response.ContentType = "application/json";
-            var payload = JsonSerializer.Serialize(error);
+            var payload = JsonSerializer.Serialize(error, options);
             return context.Response.WriteAsync(payload);
         }
 

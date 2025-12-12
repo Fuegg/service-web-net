@@ -6,6 +6,7 @@ using System.Text;
 using System.Security.Claims;
 using GameServerApi.Models;
 using GameServerApi.Services;
+using GameServerApi.Middlewares;
 
 
 namespace GameServerApi;
@@ -72,6 +73,7 @@ public class Program
             app.MapScalarApiReference();
         }
 
+        app.UseMiddleware<ErrorHandlingMiddleware>();
         app.UseCors("AllowAll");
         app.UseAuthentication();
         app.UseAuthorization();
