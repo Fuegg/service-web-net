@@ -17,17 +17,20 @@ namespace GameServerApi.Services
         private readonly InventoryContext _inventoryDb;
         private readonly ProgressionContext _progressionDb;
         private readonly HttpClient _httpClient;
+        private readonly ILogger<InventoryService> _logger;
 
         public InventoryService(
             UserContext userContext,
             ItemContext itemContext,
             InventoryContext inventoryContext,
-            ProgressionContext progressionContext)
+            ProgressionContext progressionContext,
+            ILogger<InventoryService> logger)
         {
             _userDb = userContext;
             _itemDb = itemContext;
             _inventoryDb = inventoryContext;
             _progressionDb = progressionContext;
+            _logger = logger;
             _httpClient = new HttpClient();
         }
 
@@ -42,19 +45,26 @@ namespace GameServerApi.Services
 
         public async Task<bool> SeedAsync()
         {
+            _logger.LogInformation("SeedAsync appelé : suppression de l'inventaire et des items actuels.");
+
             _inventoryDb.Inventories.RemoveRange(_inventoryDb.Inventories);
             await _inventoryDb.SaveChangesAsync();
 
             _itemDb.Items.RemoveRange(_itemDb.Items);
             await _itemDb.SaveChangesAsync();
 
+            _logger.LogInformation("Téléchargement des items distants…");
+
             var response = await _httpClient.GetAsync("https://csharp.nouvet.fr/front4/items.json");
             var json = await response.Content.ReadAsStringAsync();
 
             var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
             var remoteItems = JsonSerializer.Deserialize<List<ItemDto>>(json, options);
-            if (remoteItems == null || remoteItems.Count == 0)
+
+            if (remoteItems == null || remoteItems.Count == 0){
+                _logger.LogError("Échec du seed : impossible de parser les items distants.");
                 throw new GameException("Failed to parse remote items", "SEED_FAILED");
+            }
 
             var items = remoteItems
                 .Select(i => new Item(i.id, i.name, i.price, i.maxQuantity, i.clickValue))
@@ -63,56 +73,83 @@ namespace GameServerApi.Services
             await _itemDb.Items.AddRangeAsync(items);
             await _itemDb.SaveChangesAsync();
 
+            _logger.LogInformation("Seed terminé : {Count} items insérés.", items.Count);
+
             return true;
         }
 
         public async Task<List<Item>> GetItemsAsync()
         {
+            _logger.LogInformation("GetItemsAsync appelé.");
+
             var items = await _itemDb.Items.ToListAsync();
-            if (items == null || items.Count == 0)
+            if (items == null || items.Count == 0){
+                _logger.LogWarning("Aucun item trouvé dans la base.");
                 throw new GameException("No items found", "NO_ITEMS", 404);
+            }
+                
             return items;
         }
 
         public async Task<List<InventoryEntry>> GetUserInventoryAsync(int userId)
         {
+            _logger.LogInformation("Récupération de l'inventaire pour UserId={UserId}", userId);
+
             var inventory = await _inventoryDb.Inventories
                 .Where(i => i.UserId == userId)
                 .ToListAsync();
+
+            _logger.LogInformation("Inventaire récupéré : {Count} items.", inventory.Count);
 
             return inventory;
         }
 
         public async Task<List<InventoryEntry>> BuyItemAsync(int userId, int itemId)
         {
+            _logger.LogInformation("BuyItemAsync : UserId={UserId}, ItemId={ItemId}", userId, itemId);
+
             var user = await _userDb.Users.FindAsync(userId);
-            if (user == null)
+            if (user == null){
+                _logger.LogWarning("Achat interrompu : utilisateur introuvable.");
                 throw new GameException("User not found", "USER_NOT_FOUND", 404);
+            }    
 
             var item = await _itemDb.Items.FindAsync(itemId);
-            if (item == null)
+            if (item == null){
+                _logger.LogWarning("Achat interrompu : item introuvable.");
                 throw new GameException("Item not found", "ITEM_NOT_FOUND", 404);
-
+            }
+                
             var entry = await _inventoryDb.Inventories
                 .SingleOrDefaultAsync(i => i.UserId == userId && i.ItemId == itemId);
 
             var prog = await _progressionDb.Progressions.FirstOrDefaultAsync(p => p.UserId == userId);
             if (prog == null)
+            {
+                _logger.LogWarning("Achat interrompu : progression introuvable.");
                 throw new GameException("No progression found", "NO_PROGRESSION", 404);
+            }
 
             if (prog.Count < item.Price)
+            {
+                _logger.LogWarning("UserId={UserId} : pas assez de clicks pour acheter ItemId={ItemId}.", userId, itemId);
                 throw new GameException("Not enough money", "NOT_ENOUGH_MONEY", 400);
+            }
 
             if (entry != null && entry.Quantity >= item.MaxQuantity)
-                throw new GameException("Inventory full for this item", "INVENTORY_FULL", 400);
-
+            {
+                _logger.LogWarning("Inventaire plein pour UserId={UserId}, ItemId={ItemId}.", userId, itemId);
+                throw new GameException("Inventory full", "INVENTORY_FULL", 400);
+            }
             if (entry == null)
             {
+                _logger.LogInformation("Création d'une nouvelle entrée dans l'inventaire.");
                 var newEntry = new InventoryEntry(0, userId, itemId, 1);
                 await _inventoryDb.Inventories.AddAsync(newEntry);
             }
             else
             {
+                _logger.LogInformation("Augmentation de la quantité pour ItemId={ItemId}", itemId);
                 var updatedEntry = new InventoryEntry(entry.Id, entry.UserId, entry.ItemId, entry.Quantity + 1);
                 _inventoryDb.Entry(entry).State = EntityState.Detached;
                 _inventoryDb.Inventories.Update(updatedEntry);
@@ -122,6 +159,7 @@ namespace GameServerApi.Services
 
             try
             {
+                _logger.LogInformation("Mise à jour de TotalClickValue pour UserId={UserId}", userId);
                 var userInventory = await _inventoryDb.Inventories
                     .Where(i => i.UserId == userId)
                     .ToListAsync();
@@ -147,9 +185,9 @@ namespace GameServerApi.Services
                     await _progressionDb.SaveChangesAsync();
                 }
             }
-            catch
+            catch (Exception ex)
             {
-                // ignore progression update errors
+                _logger.LogError(ex, "Erreur lors de la mise à jour de la progression.");
             }
 
             var userInventoryResult = await _inventoryDb.Inventories
