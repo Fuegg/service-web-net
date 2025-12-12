@@ -83,34 +83,50 @@ namespace GameServerApi.Services
         // Reset de la progression
         public async Task<Progression> ResetAsync(int userId)
         {
-            var progression = await _progressionDb.Progressions
-                .FirstOrDefaultAsync(p => p.UserId == userId);
-
-            if (progression == null)
-                throw new GameException("Progression introuvable", "NO_PROGRESSION", 404);
-
-            int cost = (int)Math.Ceiling(100 * Math.Pow(1.5, progression.Multiplier - 1));
-            if (progression.Count < cost)
-                throw new GameException("Pas assez de clicks pour reset", "INSUFFICIENT_CLICKS", 400);
-
-            // Supprimer inventaire
-            var inventories = await _inventoryDb.Inventories
-                .Where(i => i.UserId == userId)
-                .ToListAsync();
-
-            if (inventories.Count > 0)
+            // Utiliser une transaction pour garantir l'atomicité
+            await using var transaction = await _progressionDb.Database.BeginTransactionAsync();
+            
+            try
             {
-                _inventoryDb.Inventories.RemoveRange(inventories);
-                await _inventoryDb.SaveChangesAsync();
+                var progression = await _progressionDb.Progressions
+                    .FirstOrDefaultAsync(p => p.UserId == userId);
+
+                if (progression == null)
+                    throw new GameException("Progression introuvable", "NO_PROGRESSION", 404);
+
+                int cost = (int)Math.Ceiling(100 * Math.Pow(1.5, progression.Multiplier - 1));
+                if (progression.Count < cost)
+                    throw new GameException("Pas assez de clicks pour reset", "INSUFFICIENT_CLICKS", 400);
+
+                // 1. Supprimer l'inventaire
+                var inventories = await _inventoryDb.Inventories
+                    .Where(i => i.UserId == userId)
+                    .ToListAsync();
+
+                if (inventories.Count > 0)
+                {
+                    _inventoryDb.Inventories.RemoveRange(inventories);
+                    await _inventoryDb.SaveChangesAsync();
+                }
+
+                // 2. Réinitialiser la progression
+                progression.Count = 0;
+                progression.Multiplier += 1;
+                progression.TotalClickValue = 0;
+
+                await _progressionDb.SaveChangesAsync();
+
+                // 3. Tout s'est bien passé, valider la transaction
+                await transaction.CommitAsync();
+
+                return progression;
             }
-
-            progression.Count = 0;
-            progression.Multiplier += 1;
-            progression.TotalClickValue = 0;
-
-            await _progressionDb.SaveChangesAsync();
-
-            return progression;
+            catch
+            {
+                // En cas d'erreur, annuler toutes les modifications
+                await transaction.RollbackAsync();
+                throw;
+            }
         }
 
         // Calcul du coût du reset

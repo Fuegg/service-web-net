@@ -93,35 +93,43 @@ namespace GameServerApi.Services
             if (item == null)
                 throw new GameException("Item not found", "ITEM_NOT_FOUND", 404);
 
-            var entry = await _inventoryDb.Inventories
-                .SingleOrDefaultAsync(i => i.UserId == userId && i.ItemId == itemId);
-
-            var prog = await _progressionDb.Progressions.FirstOrDefaultAsync(p => p.UserId == userId);
-            if (prog == null)
-                throw new GameException("No progression found", "NO_PROGRESSION", 404);
-
-            if (prog.Count < item.Price)
-                throw new GameException("Not enough money", "NOT_ENOUGH_MONEY", 400);
-
-            if (entry != null && entry.Quantity >= item.MaxQuantity)
-                throw new GameException("Inventory full for this item", "INVENTORY_FULL", 400);
-
-            if (entry == null)
-            {
-                var newEntry = new InventoryEntry(0, userId, itemId, 1);
-                await _inventoryDb.Inventories.AddAsync(newEntry);
-            }
-            else
-            {
-                var updatedEntry = new InventoryEntry(entry.Id, entry.UserId, entry.ItemId, entry.Quantity + 1);
-                _inventoryDb.Entry(entry).State = EntityState.Detached;
-                _inventoryDb.Inventories.Update(updatedEntry);
-            }
-
-            await _inventoryDb.SaveChangesAsync();
-
+            // Utiliser une transaction pour garantir l'atomicité
+            await using var transaction = await _progressionDb.Database.BeginTransactionAsync();
+            
             try
             {
+                var entry = await _inventoryDb.Inventories
+                    .SingleOrDefaultAsync(i => i.UserId == userId && i.ItemId == itemId);
+
+                var prog = await _progressionDb.Progressions.FirstOrDefaultAsync(p => p.UserId == userId);
+                if (prog == null)
+                    throw new GameException("No progression found", "NO_PROGRESSION", 404);
+
+                if (prog.Count < item.Price)
+                    throw new GameException(
+                        $"Not enough money! Need {item.Price:N0}, have {prog.Count:N0}", 
+                        "NOT_ENOUGH_MONEY", 
+                        400);
+
+                if (entry != null && entry.Quantity >= item.MaxQuantity)
+                    throw new GameException("Inventory full for this item", "INVENTORY_FULL", 400);
+
+                // 1. Ajouter l'item à l'inventaire
+                if (entry == null)
+                {
+                    var newEntry = new InventoryEntry(0, userId, itemId, 1);
+                    await _inventoryDb.Inventories.AddAsync(newEntry);
+                }
+                else
+                {
+                    var updatedEntry = new InventoryEntry(entry.Id, entry.UserId, entry.ItemId, entry.Quantity + 1);
+                    _inventoryDb.Entry(entry).State = EntityState.Detached;
+                    _inventoryDb.Inventories.Update(updatedEntry);
+                }
+
+                await _inventoryDb.SaveChangesAsync();
+
+                // 2. Calculer le nouveau TotalClickValue
                 var userInventory = await _inventoryDb.Inventories
                     .Where(i => i.UserId == userId)
                     .ToListAsync();
@@ -138,25 +146,27 @@ namespace GameServerApi.Services
                         totalClickValue += cv * inv.Quantity;
                 }
 
-                var progression = await _progressionDb.Progressions
-                    .FirstOrDefaultAsync(p => p.UserId == userId);
-                if (progression != null)
-                {
-                    progression.TotalClickValue = totalClickValue;
-                    progression.Count -= item.Price;
-                    await _progressionDb.SaveChangesAsync();
-                }
+                // 3. Débiter l'argent et mettre à jour TotalClickValue
+                prog.TotalClickValue = totalClickValue;
+                prog.Count -= item.Price;
+                await _progressionDb.SaveChangesAsync();
+
+                // 4. Tout s'est bien passé, on valide la transaction
+                await transaction.CommitAsync();
+
+                // 5. Retourner l'inventaire mis à jour
+                var userInventoryResult = await _inventoryDb.Inventories
+                    .Where(i => i.UserId == userId)
+                    .ToListAsync();
+
+                return userInventoryResult;
             }
             catch
             {
-                // ignore progression update errors
+                // En cas d'erreur, annuler toutes les modifications
+                await transaction.RollbackAsync();
+                throw;
             }
-
-            var userInventoryResult = await _inventoryDb.Inventories
-                .Where(i => i.UserId == userId)
-                .ToListAsync();
-
-            return userInventoryResult;
         }
     }
 }

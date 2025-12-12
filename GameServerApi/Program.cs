@@ -54,8 +54,8 @@ public class Program
                     ClockSkew = TimeSpan.FromMinutes(10),
                     ValidateLifetime = true,
                     ValidateIssuerSigningKey = true,
-                    ValidAudience = "localhost:5000", // Qui peut utiliser le token ici c'est notre API
-                    ValidIssuer = "localhost:5000", // Qui �met le token ici c'est notre API
+                    ValidAudience = "localhost:5000",
+                    ValidIssuer = "localhost:5000",
                     IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret)),
                     RoleClaimType = ClaimTypes.Role
                 };
