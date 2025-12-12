@@ -1,3 +1,4 @@
+using GameServerApi.Exceptions;
 using GameServerApi.Models;
 using GameServerApi.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -23,7 +24,8 @@ public class UserController : ControllerBase
     public async Task<ActionResult<UserPublic>> GetUser(int id)
     {
         var user = await _userService.GetByIdAsync(id);
-        if (user == null) return NotFound();
+        if (user == null)
+            throw new GameException("User not found", "USER_NOT_FOUND", 404);
         return Ok(UserPublic.FromUser(user));
     }
 
@@ -32,14 +34,8 @@ public class UserController : ControllerBase
     [AllowAnonymous]
     public async Task<ActionResult> Register([FromBody] UserInfo userInfo)
     {
-        var (Success, Token, User, ErrorCode, ErrorMessage) = await _userService.RegisterAsync(userInfo);
-        if (!Success)
-        {
-            if (ErrorCode == "USERNAME_EXISTS") return Conflict(new ErrorResponse(ErrorMessage ?? "Username exists", ErrorCode));
-            return BadRequest(new ErrorResponse(ErrorMessage ?? "Registration failed", ErrorCode ?? "REGISTER_FAILED"));
-        }
-
-        return Ok(new { token = Token, user = User });
+        var (token, user) = await _userService.RegisterAsync(userInfo);
+        return Ok(new { token, user });
     }
 
     //POST: api/User/Login
@@ -47,9 +43,8 @@ public class UserController : ControllerBase
     [AllowAnonymous]
     public async Task<ActionResult> Login([FromBody] UserInfo userInfo)
     {
-        var (Success, Token, User, ErrorCode, ErrorMessage) = await _userService.AuthenticateAsync(userInfo);
-        if (!Success) return Unauthorized(new ErrorResponse(ErrorMessage ?? "Authentication failed", ErrorCode ?? "AUTH_FAILED"));
-        return Ok(new { token = Token, user = User });
+        var (token, user) = await _userService.AuthenticateAsync(userInfo);
+        return Ok(new { token, user });
     }
 
     //PUT: api/User/{id}
@@ -57,8 +52,7 @@ public class UserController : ControllerBase
     [Authorize(Roles = "Admin")]
     public async Task<ActionResult> UpdateUser(int id, [FromBody] UserUpdate userUpdate)
     {
-        var ok = await _userService.UpdateAsync(id, userUpdate);
-        if (!ok) return NotFound();
+        await _userService.UpdateAsync(id, userUpdate);
         return NoContent();
     }
 
@@ -67,8 +61,7 @@ public class UserController : ControllerBase
     [Authorize(Roles = "Admin")]
     public async Task<ActionResult> DeleteUser(int id)
     {
-        var ok = await _userService.DeleteAsync(id);
-        if (!ok) return NotFound();
+        await _userService.DeleteAsync(id);
         return Ok(true);
     }
 

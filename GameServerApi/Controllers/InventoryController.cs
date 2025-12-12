@@ -1,8 +1,7 @@
-﻿using GameServerApi.Models;
+﻿using GameServerApi.Exceptions;
+using GameServerApi.Models;
 using GameServerApi.Services;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using System.Security.Claims;
 
@@ -22,13 +21,11 @@ public class InventoryController : ControllerBase
     }
 
     // Helper pour récupérer l'ID depuis le JWT
-    private int? GetUserId()
+    private int GetUserId()
     {
         var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier);
         if (userIdClaim == null || !int.TryParse(userIdClaim.Value, out int userId))
-        {
-            return null;
-        }
+            throw new GameException("Invalid or missing token", "INVALID_TOKEN", 401);
         return userId;
     }
 
@@ -38,15 +35,8 @@ public class InventoryController : ControllerBase
     [AllowAnonymous]
     public async Task<ActionResult<bool>> Seed()
     {
-        try
-        {
-            var result = await _inventoryService.SeedAsync();
-            return Ok(result);
-        }
-        catch
-        {
-            return BadRequest(new ErrorResponse("Failed to seed inventory", "SEED_FAILED"));
-        }
+        var result = await _inventoryService.SeedAsync();
+        return Ok(result);
     }
 
     // GET: api/Inventory/Items
@@ -55,15 +45,8 @@ public class InventoryController : ControllerBase
     [AllowAnonymous]
     public async Task<ActionResult<IEnumerable<Item>>> GetItems()
     {
-        try
-        {
-            var items = await _inventoryService.GetItemsAsync();
-            return Ok(items);
-        }
-        catch
-        {
-            return NotFound(new ErrorResponse("No items found", "NO_ITEMS"));
-        }
+        var items = await _inventoryService.GetItemsAsync();
+        return Ok(items);
     }
 
     // GET: api/Inventory/UserInventory/{userId}
@@ -73,10 +56,7 @@ public class InventoryController : ControllerBase
     public async Task<ActionResult<IEnumerable<InventoryEntry>>> GetUserInventory()
     {
         var userId = GetUserId();
-        if (userId == null) return Unauthorized();
-
-        var inventory = await _inventoryService.GetUserInventoryAsync(userId.Value);
-
+        var inventory = await _inventoryService.GetUserInventoryAsync(userId);
         return Ok(inventory);
     }
 
@@ -86,21 +66,7 @@ public class InventoryController : ControllerBase
     public async Task<ActionResult<IEnumerable<InventoryEntry>>> BuyItem(int itemId)
     {
         var userId = GetUserId();
-        if (userId == null) return Unauthorized();
-
-        try
-        {
-            var userInventory = await _inventoryService.BuyItemAsync(userId.Value, itemId);
-            return Ok(userInventory);
-        }
-        catch (InvalidOperationException ex)
-        {
-            // Map service errors to HTTP responses
-            return BadRequest(new ErrorResponse(ex.Message, ex.Message));
-        }
-        catch
-        {
-            return BadRequest(new ErrorResponse("Failed to buy item", "BUY_FAILED"));
-        }
+        var userInventory = await _inventoryService.BuyItemAsync(userId, itemId);
+        return Ok(userInventory);
     }
 }
