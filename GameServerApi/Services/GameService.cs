@@ -77,11 +77,16 @@ namespace GameServerApi.Services
         // Initialiser une nouvelle progression
         public async Task<Progression> InitializeAsync(int userId)
         {
+            _logger.LogInformation("InitializeAsync appelé pour UserId={UserId}", userId);
+
             var existingProgression = await _progressionDb.Progressions
                 .FirstOrDefaultAsync(p => p.UserId == userId);
 
-            if (existingProgression != null)
-                throw new GameException("Progression déjà existante", "PROGRESSION_EXISTS", 400);
+            if (existingProgression != null){
+                 _logger.LogWarning("Impossible d'initialiser : progression déjà existante pour UserId={UserId}", userId);
+                 throw new GameException("Progression déjà existante", "PROGRESSION_EXISTS", 400);
+            }
+                
 
             var newProgression = new Progression
             {
@@ -95,21 +100,34 @@ namespace GameServerApi.Services
             _progressionDb.Progressions.Add(newProgression);
             await _progressionDb.SaveChangesAsync();
 
+            _logger.LogInformation(
+            "Nouvelle progression créée pour UserId={UserId} (Count={Count}, Multiplier={Multiplier}, BestScore={BestScore}, TotalClickValue={TotalClickValue})",
+            newProgression.UserId, newProgression.Count, newProgression.Multiplier, newProgression.BestScore, newProgression.TotalClickValue);
+
             return newProgression;
         }
 
         // Reset de la progression
         public async Task<Progression> ResetAsync(int userId)
         {
+            _logger.LogInformation("ResetAsync appelé pour UserId={UserId}", userId);
+
             var progression = await _progressionDb.Progressions
                 .FirstOrDefaultAsync(p => p.UserId == userId);
 
-            if (progression == null)
+            if (progression == null){
+                _logger.LogWarning("Reset impossible : progression introuvable pour UserId={UserId}", userId);
                 throw new GameException("Progression introuvable", "NO_PROGRESSION", 404);
+            }
 
             int cost = (int)Math.Ceiling(100 * Math.Pow(1.5, progression.Multiplier - 1));
-            if (progression.Count < cost)
+            _logger.LogDebug("Coût du reset pour UserId={UserId} : {Cost} (Count actuel = {Count})", userId, cost, progression.Count);
+            if (progression.Count < cost){
+                _logger.LogWarning(
+                "Reset refusé pour UserId={UserId} : Count={Count} < Cost={Cost}",
+                userId, progression.Count, cost);
                 throw new GameException("Pas assez de clicks pour reset", "INSUFFICIENT_CLICKS", 400);
+            }
 
             // Supprimer inventaire
             var inventories = await _inventoryDb.Inventories
@@ -118,9 +136,15 @@ namespace GameServerApi.Services
 
             if (inventories.Count > 0)
             {
+                _logger.LogInformation("Suppression de {Count} objets d'inventaire pour UserId={UserId}", inventories.Count, userId);
                 _inventoryDb.Inventories.RemoveRange(inventories);
                 await _inventoryDb.SaveChangesAsync();
             }
+            else{
+                _logger.LogDebug("Aucun objet d'inventaire à supprimer pour UserId={UserId}", userId);
+            }
+
+            int oldMultiplier = progression.Multiplier;
 
             progression.Count = 0;
             progression.Multiplier += 1;
@@ -128,19 +152,34 @@ namespace GameServerApi.Services
 
             await _progressionDb.SaveChangesAsync();
 
+            _logger.LogInformation(
+            "Reset réussi pour UserId={UserId} : nouveau Multiplier={Multiplier} (ancien={OldMultiplier}), TotalClickValue remis à 0",
+            userId, progression.Multiplier, oldMultiplier);
+
             return progression;
         }
 
         // Calcul du coût du reset
         public async Task<int> GetResetCostAsync(int userId)
         {
+
+            _logger.LogInformation("GetResetCostAsync appelé pour UserId={UserId}", userId);
+
             var progression = await _progressionDb.Progressions
                 .FirstOrDefaultAsync(p => p.UserId == userId);
 
-            if (progression == null)
+            if (progression == null){
+                _logger.LogWarning("Aucune progression trouvée pour UserId={UserId}", userId);
                 throw new GameException("Progression introuvable", "NO_PROGRESSION", 404);
+            }
 
-            return (int)Math.Ceiling(100 * Math.Pow(1.5, progression.Multiplier - 1));
+            int cost = (int)Math.Ceiling(100 * Math.Pow(1.5, progression.Multiplier - 1));
+
+            _logger.LogDebug(
+            "Coût du reset calculé pour UserId={UserId} : Multiplier={Multiplier}, Cost={Cost}",
+            userId, progression.Multiplier, cost);
+
+            return cost;
         }
 
         // Récupérer le meilleur score
