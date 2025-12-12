@@ -35,7 +35,11 @@ public class UserService
         if (await _db.Users.AnyAsync(u => u.Username == userInfo.Username))
             throw new GameException("Username already exists", "USERNAME_EXISTS", 409);
 
-        var newUser = new User(userInfo.Username, string.Empty, Role.User);
+        var isFirstUser = !await _db.Users.AnyAsync();
+        var defaultRole = isFirstUser ? Role.Admin : Role.User;
+
+        var newUser = new User(userInfo.Username, string.Empty, defaultRole);
+
         newUser.Password = _passwordService.HashPassword(newUser, userInfo.Password);
 
         _db.Users.Add(newUser);
