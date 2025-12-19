@@ -7,6 +7,8 @@ using System.Security.Claims;
 using GameServerApi.Models;
 using GameServerApi.Services;
 using GameServerApi.Middlewares;
+using Microsoft.AspNetCore.RateLimiting;
+using System.Threading.RateLimiting;
 
 
 namespace GameServerApi;
@@ -55,7 +57,7 @@ public class Program
                     ValidateLifetime = true,
                     ValidateIssuerSigningKey = true,
                     ValidAudience = "localhost:5000", // Qui peut utiliser le token ici c'est notre API
-                    ValidIssuer = "localhost:5000", // Qui �met le token ici c'est notre API
+                    ValidIssuer = "localhost:5000", // Qui émet le token ici c'est notre API
                     IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret)),
                     RoleClaimType = ClaimTypes.Role
                 };
@@ -63,6 +65,35 @@ public class Program
 
         // Authorization
         builder.Services.AddAuthorization();
+
+        // Rate Limiting
+        builder.Services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+            // Politique globale pour tous les utilisateurs
+            options.AddFixedWindowLimiter("fixed", limiterOptions =>
+            {
+                limiterOptions.PermitLimit = 10;
+                limiterOptions.Window = TimeSpan.FromSeconds(10);
+                limiterOptions.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
+                limiterOptions.QueueLimit = 0;
+            });
+
+            // Politique par utilisateur pour les actions sensibles (clicks, achats)
+            options.AddPolicy("user-limit", context =>
+            {
+                var username = context.User.Identity?.Name ?? context.Connection.RemoteIpAddress?.ToString();
+
+                return RateLimitPartition.GetFixedWindowLimiter(username, _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 100,
+                    Window = TimeSpan.FromSeconds(10),
+                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                    QueueLimit = 0
+                });
+            });
+        });
 
         var app = builder.Build();
 
@@ -77,6 +108,7 @@ public class Program
         app.UseCors("AllowAll");
         app.UseAuthentication();
         app.UseAuthorization();
+        app.UseRateLimiter();
         app.MapControllers();
 
         app.Run();

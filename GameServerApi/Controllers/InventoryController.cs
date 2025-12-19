@@ -4,12 +4,14 @@ using GameServerApi.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using System.Security.Claims;
+using Microsoft.AspNetCore.RateLimiting;
 
 
 namespace GameServerApi.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
+[EnableRateLimiting("user-limit")]
 
 public class InventoryController : ControllerBase
 {
@@ -33,6 +35,7 @@ public class InventoryController : ControllerBase
     // Vide Items + Inventories puis insère les objets depuis items.json
     [HttpGet("Seed")]
     [AllowAnonymous]
+    [DisableRateLimiting]
     public async Task<ActionResult<bool>> Seed()
     {
         var result = await _inventoryService.SeedAsync();
@@ -43,6 +46,7 @@ public class InventoryController : ControllerBase
     // Liste tous les objets disponibles à l’achat
     [HttpGet("Items")]
     [AllowAnonymous]
+    [DisableRateLimiting]
     public async Task<ActionResult<IEnumerable<Item>>> GetItems()
     {
         var items = await _inventoryService.GetItemsAsync();

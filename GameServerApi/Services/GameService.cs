@@ -34,7 +34,7 @@ namespace GameServerApi.Services
             if (progression == null)
             {
                 _logger.LogWarning("Progression introuvable pour UserId={UserId}", userId);
-                throw new GameException("Progression introuvable", "NO_PROGRESSION", 404);
+                throw new GameException("Progression introuvable", "NO_PROGRESSION", 400);
             }
 
             int itemBonus = progression.TotalClickValue;
