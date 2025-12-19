@@ -173,7 +173,6 @@ public class InventoryServiceTests
         var item = await itemDb.Items.FindAsync(TestItemId);
         if (item != null)
         {
-            // CORRECTION CS8602 : Utilisation de l'opérateur '!' (null-forgiving) sur les propriétés Item.Name
             var updatedItem = new Item(item.Id, item.Name!, item.Price, 1, item.ClickValue);
             itemDb.Entry(item).State = EntityState.Detached;
             itemDb.Items.Update(updatedItem);
@@ -191,5 +190,45 @@ public class InventoryServiceTests
         Assert.Equal("Inventory full for this item", exception.Message);
         Assert.Equal("INVENTORY_FULL", exception.Code);
         Assert.Equal(400, exception.StatusCode);
+    }
+
+    // --- Test de récupération des items ---
+    [Fact]
+    public async Task GetItemsAsync_ShouldReturnListOfItems_WhenItemsExist()
+    {
+        // 1. ARRANGE
+        var (service, _, _, itemDb, _) = SetupTestServices(nameof(GetItemsAsync_ShouldReturnListOfItems_WhenItemsExist));
+
+        // On ajoute manuellement 2 items
+        await itemDb.Items.AddRangeAsync(
+            new Item(1, "Sword", 100, 1, 10),
+            new Item(2, "Shield", 50, 1, 5)
+        );
+        await itemDb.SaveChangesAsync();
+
+        // 2. ACT
+        var result = await service.GetItemsAsync();
+
+        // 3. ASSERT
+        Assert.NotNull(result);
+        Assert.Equal(2, result.Count);
+        Assert.Contains(result, i => i.Name == "Sword");
+    }
+
+    // --- Échec (Utilisateur introuvable) ---
+    [Fact]
+    public async Task BuyItemAsync_ShouldThrowException_WhenUserNotFound()
+    {
+        // 1. ARRANGE
+        var (service, _, _, _, _) = SetupTestServices(nameof(BuyItemAsync_ShouldThrowException_WhenUserNotFound));
+
+        // On n'ajoute AUCUN utilisateur dans la base de données (UserDb est vide)
+
+        // 2. ACT & 3. ASSERT
+        var exception = await Assert.ThrowsAsync<GameException>(() => service.BuyItemAsync(999, TestItemId));
+
+        Assert.Equal("User not found", exception.Message);
+        Assert.Equal("USER_NOT_FOUND", exception.Code);
+        Assert.Equal(404, exception.StatusCode);
     }
 }
