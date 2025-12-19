@@ -155,7 +155,9 @@ public class InventoryServiceTests
 
         // S'assurer qu'aucun changement n'a été effectué
         var progression = await progressionDb.Progressions.SingleOrDefaultAsync(p => p.UserId == TestUserId);
-        Assert.Equal(10, progression.Count); // L'argent n'a pas été débité
+
+        Assert.NotNull(progression); 
+        Assert.Equal(10, progression.Count);
         Assert.Empty(await inventoryDb.Inventories.ToListAsync()); // L'inventaire est vide
     }
 
