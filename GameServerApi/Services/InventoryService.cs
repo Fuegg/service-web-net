@@ -50,6 +50,14 @@ namespace GameServerApi.Services
             _inventoryDb.Inventories.RemoveRange(_inventoryDb.Inventories);
             await _inventoryDb.SaveChangesAsync();
 
+            var allProgressions = await _progressionDb.Progressions.ToListAsync();
+            foreach (var progression in allProgressions)
+            {
+                progression.TotalClickValue = 0;
+            }
+            await _progressionDb.SaveChangesAsync();
+            _logger.LogInformation("TotalClickValue remis à 0 pour {Count} utilisateurs.", allProgressions.Count);
+
             _itemDb.Items.RemoveRange(_itemDb.Items);
             await _itemDb.SaveChangesAsync();
 
