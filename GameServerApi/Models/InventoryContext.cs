@@ -10,7 +10,10 @@ public class InventoryContext : DbContext
 
     protected override void OnConfiguring(DbContextOptionsBuilder options)
     {
-        options.UseSqlite("Data Source=Inventories.db");
+        if (!options.IsConfigured)
+        {
+            options.UseSqlite("Data Source=Inventories.db");
+        }
     }
 
     public DbSet<InventoryEntry> Inventories { get; set; } = null!;

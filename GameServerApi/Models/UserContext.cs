@@ -10,7 +10,10 @@ public class UserContext : DbContext
 
     protected override void OnConfiguring(DbContextOptionsBuilder options)
     {
-        options.UseSqlite("Data Source=User.db");
+        if (!options.IsConfigured)
+        {
+            options.UseSqlite("Data Source=User.db");
+        }
     }
 
     public DbSet<User> Users { get; set; } = null!;
