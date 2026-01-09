@@ -1,6 +1,8 @@
 using GameServerApi.Exceptions;
 using GameServerApi.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.SignalR;
+using GameServerApi.Hubs;  
 
 namespace GameServerApi.Services
 {
@@ -9,19 +11,25 @@ namespace GameServerApi.Services
         private readonly ProgressionContext _progressionDb;
         private readonly InventoryContext _inventoryDb;
         private readonly ItemContext _itemDb;
+        private readonly UserContext _userDb;
         private readonly ILogger<GameService> _logger;
+        private readonly IHubContext<ChatHub> _hubContext; 
 
 
         public GameService(
             ProgressionContext progressionDb,
             InventoryContext inventoryDb,
             ItemContext itemDb,
-            ILogger<GameService> logger)
+            UserContext userDb,
+            ILogger<GameService> logger,
+            IHubContext<ChatHub> hubContext)
         {
             _progressionDb = progressionDb;
             _inventoryDb = inventoryDb;
             _itemDb = itemDb;
+            _userDb = userDb;
             _logger = logger;
+            _hubContext = hubContext;
         }
 
         // Click
@@ -145,12 +153,22 @@ namespace GameServerApi.Services
             }
 
             int oldMultiplier = progression.Multiplier;
+            int oldScore = progression.Count;
 
             progression.Count = 0;
             progression.Multiplier += 1;
             progression.TotalClickValue = 0;
 
             await _progressionDb.SaveChangesAsync();
+
+            var user = await _userDb.Users.FindAsync(userId);
+            string userName = user?.Username ?? "Unknown";
+
+            await _hubContext.Clients.All.SendAsync(
+                "ReceiveMessage",
+                "SYSTEM",
+                $"{userName} a reset son score de {oldScore} points !"
+            );
 
             _logger.LogInformation(
             "Reset réussi pour UserId={UserId} : nouveau Multiplier={Multiplier} (ancien={OldMultiplier}), TotalClickValue remis à 0",

@@ -9,7 +9,7 @@ using GameServerApi.Services;
 using GameServerApi.Middlewares;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Threading.RateLimiting;
-
+using GameServerApi.Hubs;
 
 namespace GameServerApi;
 
@@ -35,15 +35,23 @@ public class Program
 
 
         builder.Services.AddOpenApi();
+        builder.Services.AddSignalR();
         builder.Services.AddCors(options =>
         {
-            options.AddPolicy("AllowAll", builder => builder.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod());
+            options.AddDefaultPolicy(policy =>
+            {
+                policy.SetIsOriginAllowed(origin => true) // Allow any origin
+                    .AllowAnyMethod()
+                    .AllowAnyHeader()
+                    .AllowCredentials(); // SignalR requires credentials
+            });
         });
 
         // JWT Authentication
         var jwtSecret = builder.Configuration["Jwt:Secret"];
         var jwtIssuer = builder.Configuration["Jwt:Issuer"];
         var jwtAudience = builder.Configuration["Jwt:Audience"];
+        
 
         if (string.IsNullOrEmpty(jwtSecret))
             throw new InvalidOperationException("La cl secrte JWT n'est pas configure dans appsettings.json");
@@ -119,10 +127,12 @@ public class Program
         }
 
         app.UseMiddleware<ErrorHandlingMiddleware>();
-        app.UseCors("AllowAll");
+        app.UseCors();
         app.UseRateLimiter();
         app.UseAuthentication();
         app.UseAuthorization();
+        
+        app.MapHub<ChatHub>("/hub/chat");
         app.MapControllers();
 
         app.Run();
