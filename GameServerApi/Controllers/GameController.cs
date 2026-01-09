@@ -11,7 +11,6 @@ namespace GameServerApi.Controllers
     [Route("api/[controller]")]
     [ApiController]
     [Authorize]
-    [EnableRateLimiting("user-limit")]
     public class GameController : ControllerBase
     {
         private readonly GameService _gameService;
@@ -37,6 +36,7 @@ namespace GameServerApi.Controllers
         }
 
         [HttpGet("Click")]
+        [EnableRateLimiting("click-limit")]
         public async Task<IActionResult> Click()
         {
             var userId = GetUserId();

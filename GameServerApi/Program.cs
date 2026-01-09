@@ -19,8 +19,6 @@ public class Program
     {
         var builder = WebApplication.CreateBuilder(args);
 
-        // Add services to the container.
-
         builder.Services.AddControllers();
 
         builder.Services.AddDbContext<UserContext>();
@@ -80,7 +78,21 @@ public class Program
                 limiterOptions.QueueLimit = 0;
             });
 
-            // Politique par utilisateur pour les actions sensibles (clicks, achats)
+            // Politique spécifique pour les clics (5 clics par 1 secondes par utilisateur)
+            options.AddPolicy("click-limit", context =>
+            {
+                var username = context.User.Identity?.Name ?? context.Connection.RemoteIpAddress?.ToString();
+
+                return RateLimitPartition.GetFixedWindowLimiter(username, _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 5,
+                    Window = TimeSpan.FromSeconds(1),
+                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                    QueueLimit = 0
+                });
+            });
+
+            // Politique par utilisateur pour les autres actions sensibles (achats, etc.)
             options.AddPolicy("user-limit", context =>
             {
                 var username = context.User.Identity?.Name ?? context.Connection.RemoteIpAddress?.ToString();
@@ -106,9 +118,9 @@ public class Program
 
         app.UseMiddleware<ErrorHandlingMiddleware>();
         app.UseCors("AllowAll");
+        app.UseRateLimiter();
         app.UseAuthentication();
         app.UseAuthorization();
-        app.UseRateLimiter();
         app.MapControllers();
 
         app.Run();
