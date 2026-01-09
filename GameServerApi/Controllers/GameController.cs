@@ -1,190 +1,156 @@
-﻿using GameServerApi.Models;
+﻿using GameServerApi.Exceptions;
 using GameServerApi.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
+using Microsoft.Extensions.Logging;
+using Microsoft.AspNetCore.RateLimiting;
 
-
-namespace GameServerApi.Controllers;
-
-
-[Route("api/[controller]")]
-[ApiController]
-[Authorize]
-public class GameController : ControllerBase
+namespace GameServerApi.Controllers
 {
-    private readonly ProgressionContext _db;
-    private readonly InventoryContext _inventoryDb;
-    private readonly ItemContext _itemDb;
-
-    public GameController(ProgressionContext ctx, InventoryContext inventoryDb, ItemContext itemDb)
-    {
-        _db = ctx;
-        _inventoryDb = inventoryDb;
-        _itemDb = itemDb;
-    }
-
-    // Helper pour récupérer l'ID depuis le JWT
-    private int? GetUserId()
-    {
-        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier);
-        if (userIdClaim == null || !int.TryParse(userIdClaim.Value, out int userId))
-        {
-            return null;
-        }
-        return userId;
-    }
-
-
-    //GET: api/Game/Click/{id}
-    [HttpGet("Click")]
+    [Route("api/[controller]")]
+    [ApiController]
     [Authorize]
-    public async Task<ActionResult<ClickResponse>> Click()
+    public class GameController : ControllerBase
     {
-        var userId = GetUserId();
-        if (userId == null) return Unauthorized("Token invalide");
+        private readonly GameService _gameService;
+        private readonly ILogger<GameController> _logger;
 
-        var progression = await _db.Progressions.FirstOrDefaultAsync(p => p.UserId == userId.Value);
-        if (progression == null) return NotFound(new ErrorResponse("User does not have a progression", "NO_PROGRESSION"));
-
-        var itemBonus = progression.TotalClickValue;
-        var increment = progression.Multiplier * itemBonus + progression.Multiplier;
-        progression.Count += increment;
-        progression.BestScore = Math.Max(progression.BestScore, progression.Count);
-
-        await _db.SaveChangesAsync();
-
-        return Ok(new ClickResponse
+        public GameController(GameService gameService,ILogger<GameController> logger)
         {
-            Count = progression.Count,
-            Multiplier = progression.Multiplier
-        });
-    }
-
-    public class ClickResponse
-    {
-        public int Count { get; set; }
-        public int Multiplier { get; set; }
-    }
-
-    //GET: api/Game/Progression/{id}
-    [HttpGet("Progression")]
-    [Authorize]
-    public async Task<ActionResult<Progression>> Progression()
-    {
-        var userId = GetUserId();
-        if (userId == null) return Unauthorized("Token invalide");
-
-        var progression = await _db.Progressions.FirstOrDefaultAsync(p => p.UserId == userId.Value);
-        if (progression == null) return BadRequest(new ErrorResponse("User does not have a progression", "NO_PROGRESSION"));
-
-        return Ok(progression);
-    }
-
-    //GET: api/Game/Initialize/{id}
-    [HttpGet("Initialize")]
-    [Authorize]
-    public async Task<ActionResult<Progression>> Initialize()
-    {
-        var userId = GetUserId();
-        if (userId == null) return Unauthorized("Token invalide");
-
-        var existingProgression = await _db.Progressions.FirstOrDefaultAsync(p => p.UserId == userId.Value);
-        if (existingProgression != null)
-            return BadRequest(new ErrorResponse("User already has a progression", "PROGRESSION_EXISTS"));
-
-        var newProgression = new Progression
-        {
-            UserId = userId.Value,
-            Count = 0,
-            Multiplier = 1,
-            BestScore = 0,
-            TotalClickValue = 0
-        };
-
-        _db.Progressions.Add(newProgression);
-        await _db.SaveChangesAsync();
-
-        return Ok(newProgression);
-    }
-
-    //POST: api/Game/Reset/{id}
-    [HttpPost("Reset")]
-    [Authorize]
-    public async Task<ActionResult<Progression>> Reset()
-    {
-        var userId = GetUserId();
-        if (userId == null) return Unauthorized("Token invalide");
-
-        var progression = await _db.Progressions.FirstOrDefaultAsync(p => p.UserId == userId.Value);
-        if (progression == null) return BadRequest(new ErrorResponse("User does not have a progression", "NO_PROGRESSION"));
-
-        var cost = (int)Math.Ceiling(100 * Math.Pow(1.5, progression.Multiplier - 1));
-        if (progression.Count < cost) return BadRequest(new ErrorResponse("Not enough clicks to reset", "INSUFFICIENT_CLICKS"));
-
-        var inventories = await _inventoryDb.Inventories
-            .Where(i => i.UserId == userId.Value)
-            .ToListAsync();
-        if (inventories.Count > 0)
-        {
-            _inventoryDb.Inventories.RemoveRange(inventories);
-            await _inventoryDb.SaveChangesAsync();
+            _gameService = gameService;
+            _logger = logger;
         }
 
-        progression.Count = 0;
-        progression.Multiplier += 1;
-        progression.TotalClickValue = 0;
-        await _db.SaveChangesAsync();
-
-        return Ok(progression);
-    }
-
-
-    //GET: api/Game/ResetCost/{id}
-    [HttpGet("ResetCost")]
-    [Authorize]
-    public async Task<ActionResult<ResetCostResponse>> ResetCost()
-    {
-        var userId = GetUserId();
-        if (userId == null) return Unauthorized("Token invalide");
-
-        var progression = await _db.Progressions.FirstOrDefaultAsync(p => p.UserId == userId.Value);
-        if (progression == null)
-            return BadRequest(new ErrorResponse("User does not have a progression", "NO_PROGRESSION"));
-
-        var cost = (int)Math.Ceiling(100 * Math.Pow(1.5, progression.Multiplier - 1));
-        return Ok(new ResetCostResponse { Cost = cost });
-    }
-
-    public class ResetCostResponse
-    {
-        public int Cost { get; set; }
-    }
-
-    //GET: api/Game/BestScore
-    [HttpGet("BestScore")]
-    [Authorize]
-    public async Task<ActionResult<BestScoreResponse>> BestScore()
-    {
-        var bestProgression = await _db.Progressions
-            .OrderByDescending(p => p.BestScore)
-            .FirstOrDefaultAsync();
-        if (bestProgression == null)
+        // Helper pour récupérer l'ID depuis le JWT
+        private int GetUserId()
         {
-            return NotFound(new ErrorResponse("No progressions found", "NO_PROGRESSIONS"));
+            var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(userIdClaim) || !int.TryParse(userIdClaim, out int userId)){
+                _logger.LogWarning("JWT invalide ou manquant pour la requête.");
+                throw new GameException("Token invalide", "INVALID_TOKEN", 401);
+            }
+
+            _logger.LogDebug("UserId récupéré depuis le JWT : {UserId}", userId);
+            return userId;
         }
-        var response = new BestScoreResponse
-        {
-            UserId = bestProgression.UserId,
-            BestScore = bestProgression.BestScore   
-        };
-        return Ok(response);
-    }
 
-    public class BestScoreResponse
-    {
-        public int UserId { get; set; }
-        public int BestScore { get; set; }
+        [HttpGet("Click")]
+        [EnableRateLimiting("click-limit")]
+        public async Task<IActionResult> Click()
+        {
+            var userId = GetUserId();
+            _logger.LogInformation("UserId={UserId} a effectué un clic.", userId);
+
+             try
+            {
+                var result = await _gameService.ClickAsync(userId);
+                _logger.LogDebug("Résultat du clic pour UserId={UserId} : Count={Count}, Multiplier={Multiplier}", 
+                    userId, result.Count, result.Multiplier);
+                return Ok(result);
+            }
+            catch (GameException ex)
+            {
+                _logger.LogError(ex, "Erreur lors du clic pour UserId={UserId}", userId);
+                return StatusCode(ex.StatusCode, new { ex.Message, ex.Code });
+            }
+        }
+
+        [HttpGet("Progression")]
+        public async Task<IActionResult> Progression()
+        {
+            var userId = GetUserId();
+            _logger.LogInformation("Récupération de la progression pour UserId={UserId}", userId);
+
+            try
+            {
+                var progression = await _gameService.GetProgressionAsync(userId);
+                _logger.LogDebug("Progression récupérée pour UserId={UserId} : Count={Count}, Multiplier={Multiplier}, BestScore={BestScore}", 
+                    userId, progression.Count, progression.Multiplier, progression.BestScore);
+                return Ok(progression);
+            }
+            catch (GameException ex)
+            {
+                _logger.LogError(ex, "Erreur lors de la récupération de la progression pour UserId={UserId}", userId);
+                return StatusCode(ex.StatusCode, new { ex.Message, ex.Code });
+            }
+        }
+
+        [HttpGet("Initialize")]
+        public async Task<IActionResult> Initialize()
+        {
+            var userId = GetUserId();
+            _logger.LogInformation("Initialisation de la progression pour UserId={UserId}", userId);
+
+            try
+            {
+                var progression = await _gameService.InitializeAsync(userId);
+                _logger.LogDebug("Progression initialisée pour UserId={UserId} : Count={Count}, Multiplier={Multiplier}, BestScore={BestScore}", 
+                    userId, progression.Count, progression.Multiplier, progression.BestScore);
+                return Ok(progression);
+            }
+            catch (GameException ex)
+            {
+                _logger.LogError(ex, "Erreur lors de l'initialisation de la progression pour UserId={UserId}", userId);
+                return StatusCode(ex.StatusCode, new { ex.Message, ex.Code });
+            }
+        }
+
+        [HttpPost("Reset")]
+        public async Task<IActionResult> Reset()
+        {
+            var userId = GetUserId();
+            _logger.LogInformation("Reset de progression demandé pour UserId={UserId}", userId);
+
+            try
+            {
+                var progression = await _gameService.ResetAsync(userId);
+                _logger.LogDebug("Progression reset pour UserId={UserId} : Count={Count}, Multiplier={Multiplier}, TotalClickValue={TotalClickValue}", 
+                    userId, progression.Count, progression.Multiplier, progression.TotalClickValue);
+                return Ok(progression);
+            }
+            catch (GameException ex)
+            {
+                _logger.LogError(ex, "Erreur lors du reset pour UserId={UserId}", userId);
+                return StatusCode(ex.StatusCode, new { ex.Message, ex.Code });
+            }
+        }
+
+        [HttpGet("ResetCost")]
+        public async Task<IActionResult> ResetCost()
+        {
+            var userId = GetUserId();
+            _logger.LogInformation("Demande du coût de reset pour UserId={UserId}", userId);
+
+            try
+            {
+                var cost = await _gameService.GetResetCostAsync(userId);
+                _logger.LogDebug("Coût de reset pour UserId={UserId} : {Cost}", userId, cost);
+                return Ok(new { Cost = cost });
+            }
+            catch (GameException ex)
+            {
+                _logger.LogError(ex, "Erreur lors du reset du cost pour UserId={UserId}", userId);
+                return StatusCode(ex.StatusCode, new { ex.Message, ex.Code });
+            }
+        }
+
+        [HttpGet("BestScore")]
+        public async Task<IActionResult> BestScore()
+        {
+            _logger.LogInformation("Récupération du meilleur score global");
+
+            try
+            {
+                var result = await _gameService.GetBestScoreAsync();
+                _logger.LogDebug("Meilleur score récupéré : UserId={UserId}, BestScore={BestScore}", result.UserId, result.BestScore);
+                return Ok(result);
+            }
+            catch (GameException ex)
+            {
+                _logger.LogError(ex, "Erreur lors de la récupération du meilleur score");
+                return StatusCode(ex.StatusCode, new { ex.Message, ex.Code });
+            }
+        }
     }
 }

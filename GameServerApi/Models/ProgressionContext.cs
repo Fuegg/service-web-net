@@ -10,7 +10,10 @@ public class ProgressionContext : DbContext
 
     protected override void OnConfiguring(DbContextOptionsBuilder options)
     {
-        options.UseSqlite("Data Source=Progression.db");
+        if (!options.IsConfigured)
+        {
+            options.UseSqlite("Data Source=Progression.db");
+        }
     }
 
     public DbSet<Progression> Progressions { get; set; } = null!;

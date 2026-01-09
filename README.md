@@ -38,7 +38,3 @@ Si vous voulez travailler sur autre chose :
 - dotnet ef migrations add UpdateUserColumns -c UserContext
 - dotnet ef database update -c UserContext
 Si la derniere commande ne fonctionne pas, supprimer la DB et refaire la commande
-
-  # A FAIRE
-
-  IL FAUT CHANGER LES ERREURS QUE CHAUCHAU A FAIT PARCE QU'ELLES SONT NULLES

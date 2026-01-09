@@ -6,7 +6,10 @@ using System.Text;
 using System.Security.Claims;
 using GameServerApi.Models;
 using GameServerApi.Services;
-
+using GameServerApi.Middlewares;
+using Microsoft.AspNetCore.RateLimiting;
+using System.Threading.RateLimiting;
+using GameServerApi.Hubs;
 
 namespace GameServerApi;
 
@@ -15,8 +18,6 @@ public class Program
     public static void Main(string[] args)
     {
         var builder = WebApplication.CreateBuilder(args);
-
-        // Add services to the container.
 
         builder.Services.AddControllers();
 
@@ -27,17 +28,30 @@ public class Program
 
         builder.Services.AddSingleton<PasswordService>();
         builder.Services.AddScoped<JwtService>();
+        builder.Services.AddScoped<UserService>();
+        builder.Services.AddScoped<InventoryService>();
+        builder.Services.AddScoped<GameService>();
+        builder.Services.AddHostedService<PassiveIncomeService>();
+
 
         builder.Services.AddOpenApi();
+        builder.Services.AddSignalR();
         builder.Services.AddCors(options =>
         {
-            options.AddPolicy("AllowAll", builder => builder.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod());
+            options.AddDefaultPolicy(policy =>
+            {
+                policy.SetIsOriginAllowed(origin => true) // Allow any origin
+                    .AllowAnyMethod()
+                    .AllowAnyHeader()
+                    .AllowCredentials(); // SignalR requires credentials
+            });
         });
 
         // JWT Authentication
         var jwtSecret = builder.Configuration["Jwt:Secret"];
         var jwtIssuer = builder.Configuration["Jwt:Issuer"];
         var jwtAudience = builder.Configuration["Jwt:Audience"];
+        
 
         if (string.IsNullOrEmpty(jwtSecret))
             throw new InvalidOperationException("La cl secrte JWT n'est pas configure dans appsettings.json");
@@ -51,7 +65,7 @@ public class Program
                     ValidateLifetime = true,
                     ValidateIssuerSigningKey = true,
                     ValidAudience = "localhost:5000", // Qui peut utiliser le token ici c'est notre API
-                    ValidIssuer = "localhost:5000", // Qui �met le token ici c'est notre API
+                    ValidIssuer = "localhost:5000", // Qui émet le token ici c'est notre API
                     IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret)),
                     RoleClaimType = ClaimTypes.Role
                 };
@@ -59,6 +73,49 @@ public class Program
 
         // Authorization
         builder.Services.AddAuthorization();
+
+        // Rate Limiting
+        builder.Services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+            // Politique globale pour tous les utilisateurs
+            options.AddFixedWindowLimiter("fixed", limiterOptions =>
+            {
+                limiterOptions.PermitLimit = 10;
+                limiterOptions.Window = TimeSpan.FromSeconds(10);
+                limiterOptions.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
+                limiterOptions.QueueLimit = 0;
+            });
+
+            // Politique spécifique pour les clics (8 clics par 1 secondes par utilisateur)
+            options.AddPolicy("click-limit", context =>
+            {
+                var username = context.User.Identity?.Name ?? context.Connection.RemoteIpAddress?.ToString();
+
+                return RateLimitPartition.GetFixedWindowLimiter(username, _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 8,
+                    Window = TimeSpan.FromSeconds(1),
+                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                    QueueLimit = 0
+                });
+            });
+
+            // Politique par utilisateur pour les autres actions sensibles (achats, etc.)
+            options.AddPolicy("user-limit", context =>
+            {
+                var username = context.User.Identity?.Name ?? context.Connection.RemoteIpAddress?.ToString();
+
+                return RateLimitPartition.GetFixedWindowLimiter(username, _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 5,
+                    Window = TimeSpan.FromSeconds(10),
+                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                    QueueLimit = 0
+                });
+            });
+        });
 
         var app = builder.Build();
 
@@ -69,9 +126,13 @@ public class Program
             app.MapScalarApiReference();
         }
 
-        app.UseCors("AllowAll");
+        app.UseMiddleware<ErrorHandlingMiddleware>();
+        app.UseCors();
+        app.UseRateLimiter();
         app.UseAuthentication();
         app.UseAuthorization();
+        
+        app.MapHub<ChatHub>("/hub/chat");
         app.MapControllers();
 
         app.Run();

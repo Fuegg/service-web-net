@@ -10,7 +10,10 @@ public class ItemContext : DbContext
 
     protected override void OnConfiguring(DbContextOptionsBuilder options)
     {
-        options.UseSqlite("Data Source=Item.db");
+        if (!options.IsConfigured)
+        {
+            options.UseSqlite("Data Source=Item.db");
+        }
     }
 
     public DbSet<Item> Items { get; set; } = null!;
