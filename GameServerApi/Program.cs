@@ -88,14 +88,14 @@ public class Program
                 limiterOptions.QueueLimit = 0;
             });
 
-            // Politique spécifique pour les clics (5 clics par 1 secondes par utilisateur)
+            // Politique spécifique pour les clics (8 clics par 1 secondes par utilisateur)
             options.AddPolicy("click-limit", context =>
             {
                 var username = context.User.Identity?.Name ?? context.Connection.RemoteIpAddress?.ToString();
 
                 return RateLimitPartition.GetFixedWindowLimiter(username, _ => new FixedWindowRateLimiterOptions
                 {
-                    PermitLimit = 5,
+                    PermitLimit = 8,
                     Window = TimeSpan.FromSeconds(1),
                     QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
                     QueueLimit = 0
@@ -109,7 +109,7 @@ public class Program
 
                 return RateLimitPartition.GetFixedWindowLimiter(username, _ => new FixedWindowRateLimiterOptions
                 {
-                    PermitLimit = 100,
+                    PermitLimit = 5,
                     Window = TimeSpan.FromSeconds(10),
                     QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
                     QueueLimit = 0
