@@ -33,6 +33,8 @@ public class Program
         builder.Services.AddScoped<UserService>();
         builder.Services.AddScoped<InventoryService>();
         builder.Services.AddScoped<GameService>();
+        builder.Services.AddHostedService<PassiveIncomeService>();
+
 
         builder.Services.AddOpenApi();
         builder.Services.AddCors(options =>
