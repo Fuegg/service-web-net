@@ -18,6 +18,7 @@ namespace GameServerApi.Controllers
         private readonly GameService _gameService;
         private readonly ILogger<GameController> _logger;
         private readonly IHubContext<ChatHub> _hubContext;
+        private static int _cachedBestScore = 0;
 
         public GameController(
     GameService gameService,
@@ -59,14 +60,30 @@ namespace GameServerApi.Controllers
         public async Task<IActionResult> Click()
         {
             var userId = GetUserId();
+            var username = GetUserName();
             _logger.LogInformation("UserId={UserId} a effectué un clic.", userId);
 
              try
             {
                 var result = await _gameService.ClickAsync(userId);
-                _logger.LogDebug("Résultat du clic pour UserId={UserId} : Count={Count}, Multiplier={Multiplier}", 
-                    userId, result.Count, result.Multiplier);
-                return Ok(result);
+                _logger.LogInformation(
+                    "Résultat du clic pour UserId={UserId} : Count={Count}, Multiplier={Multiplier}, CachedBestScore={CachedBestScore}", 
+                    userId, result.Count, result.Multiplier, _cachedBestScore
+                );
+                    if (result.Count > _cachedBestScore)
+            {
+                _cachedBestScore = result.Count;
+
+                _logger.LogInformation(
+                    "Nouveau High Score ! UserName={UserName}, Score={Score}", username, result.Count);
+
+                await _hubContext.Clients.All.SendAsync(
+                    "NewHighScore",
+                    new { UserName = username, Score = result.Count }
+                );
+                
+                }
+            return Ok(result);
             }
             catch (GameException ex)
             {
