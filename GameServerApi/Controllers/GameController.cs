@@ -41,6 +41,19 @@ namespace GameServerApi.Controllers
             return userId;
         }
 
+        private string GetUserName()
+        {
+            var username = User.FindFirst(ClaimTypes.Name)?.Value;
+
+            if (string.IsNullOrEmpty(username))
+            {
+                _logger.LogWarning("Username manquant dans le JWT.");
+                return "Un joueur";
+            }
+
+            return username;
+        }
+
         [HttpGet("Click")]
         [EnableRateLimiting("click-limit")]
         public async Task<IActionResult> Click()
@@ -111,10 +124,11 @@ namespace GameServerApi.Controllers
             try
             {
                 var progression = await _gameService.ResetAsync(userId);
-                        await _hubContext.Clients.All.SendAsync(
+                var username = GetUserName();
+                await _hubContext.Clients.All.SendAsync(
                 "ReceiveMessage",
                 "SYSTEM",
-                $"Le joueur {userId} a effectué un reset ! Nouveau multiplicateur : x{progression.Multiplier}"
+                $"{username} a reset son score de {progression.BestScore} points !"
             );
 
                 _logger.LogDebug("Progression reset pour UserId={UserId} : Count={Count}, Multiplier={Multiplier}, TotalClickValue={TotalClickValue}", 
