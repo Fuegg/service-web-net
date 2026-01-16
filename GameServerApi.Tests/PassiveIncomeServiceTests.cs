@@ -22,7 +22,6 @@ public class PassiveIncomeServiceTests
         _serviceScopeMock = new Mock<IServiceScope>();
         _loggerMock = new Mock<ILogger<PassiveIncomeService>>();
 
-        // Configuration de la chaîne de scopes
         _serviceProviderMock
             .Setup(x => x.GetService(typeof(IServiceScopeFactory)))
             .Returns(_serviceScopeFactoryMock.Object);
@@ -39,7 +38,6 @@ public class PassiveIncomeServiceTests
     [Fact]
     public async Task ExecuteAsync_ShouldIncrementCounts_WhenRunning()
     {
-        // Setup BDD In-Memory
         var options = new DbContextOptionsBuilder<ProgressionContext>()
             .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
             .Options;
@@ -56,33 +54,30 @@ public class PassiveIncomeServiceTests
         var service = new PassiveIncomeService(_loggerMock.Object, _serviceProviderMock.Object);
         var cts = new CancellationTokenSource();
 
-        // Démarrage du service
         var task = service.StartAsync(cts.Token);
 
-        // Attente courte pour laisser la boucle s'exécuter une fois
         await Task.Delay(100);
         cts.Cancel();
 
         try { await task; } catch (TaskCanceledException) { }
 
-        // Assertions
         var user1 = await dbContext.Progressions.FindAsync(1);
-        Assert.Equal(11, user1.Count);
+        Assert.Equal(11, user1!.Count); // Utilisation de ! pour ignorer le warning null ici si on est sûr
 
+        // CORRECTION des warnings CS8602 et CS8620 ci-dessous
         _loggerMock.Verify(
             x => x.Log(
                 LogLevel.Information,
                 It.IsAny<EventId>(),
-                It.Is<It.IsAnyType>((v, t) => v.ToString().Contains("Revenu passif distribué")),
+                It.Is<It.IsAnyType>((v, t) => v.ToString()!.Contains("Revenu passif distribué")), // v.ToString() peut être null, on force avec ! ou ?.
                 null,
-                It.IsAny<Func<It.IsAnyType, Exception, string>>()),
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()), // Ajout du '?' après Exception
             Times.AtLeastOnce);
     }
 
     [Fact]
     public async Task ExecuteAsync_ShouldLogError_WhenExceptionOccurs()
     {
-        // Simulation d'une erreur lors de la création du scope
         _serviceScopeFactoryMock
             .Setup(x => x.CreateScope())
             .Throws(new Exception("Erreur simulée"));
@@ -97,14 +92,14 @@ public class PassiveIncomeServiceTests
 
         try { await task; } catch (TaskCanceledException) { } catch (Exception) { }
 
-        // Vérification du log d'erreur
+        // CORRECTION des warnings CS8602 et CS8620 ci-dessous
         _loggerMock.Verify(
             x => x.Log(
                 LogLevel.Error,
                 It.IsAny<EventId>(),
-                It.Is<It.IsAnyType>((v, t) => v.ToString().Contains("Erreur lors de la distribution")),
+                It.Is<It.IsAnyType>((v, t) => v.ToString()!.Contains("Erreur lors de la distribution")),
                 It.IsAny<Exception>(),
-                It.IsAny<Func<It.IsAnyType, Exception, string>>()),
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()), // Ajout du '?' après Exception
             Times.AtLeastOnce);
     }
 }
