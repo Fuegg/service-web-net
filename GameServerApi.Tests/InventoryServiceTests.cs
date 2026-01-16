@@ -8,7 +8,9 @@ using System.Net.Http;
 using System;
 using GameServerApi.Exceptions;
 using System.Collections.Generic;
-using Microsoft.Extensions.Logging.Abstractions; // <--- AJOUT IMPORTANT
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.AspNetCore.SignalR;
+using GameServerApi.Hubs;           
 
 namespace GameServerApi.Tests;
 
@@ -38,13 +40,23 @@ public class InventoryServiceTests
         var inventoryDb = new InventoryContext(inventoryOptions);
         var progressionDb = new ProgressionContext(progressionOptions);
 
-        // 3. Créer le service à tester avec NullLogger
+        // 3. Créer le Mock pour SignalR (AJOUT)
+        var mockHub = new Mock<IHubContext<ChatHub>>();
+        var mockClients = new Mock<IHubClients>();
+        var mockClientProxy = new Mock<IClientProxy>();
+
+        // Configuration du mock pour que les appels ne plantent pas
+        mockHub.Setup(x => x.Clients).Returns(mockClients.Object);
+        mockClients.Setup(x => x.All).Returns(mockClientProxy.Object);
+
+        // 4. Créer le service à tester avec TOUS les arguments (NullLogger + MockHub)
         var service = new InventoryService(
             userDb,
             itemDb,
             inventoryDb,
             progressionDb,
-            NullLogger<InventoryService>.Instance // <--- CORRECTION ICI
+            NullLogger<InventoryService>.Instance, // Logger
+            mockHub.Object                         // Hub (CORRECTION ICI)
         );
 
         return (service, userDb, progressionDb, itemDb, inventoryDb);
@@ -182,7 +194,7 @@ public class InventoryServiceTests
         // 2. ACT & 3. ASSERT
         var exception = await Assert.ThrowsAsync<GameException>(() => service.BuyItemAsync(TestUserId, TestItemId));
 
-        Assert.Equal("Inventory full for this item", exception.Message);
+        Assert.Equal("Inventory full", exception.Message);
         Assert.Equal("INVENTORY_FULL", exception.Code);
         Assert.Equal(400, exception.StatusCode);
     }

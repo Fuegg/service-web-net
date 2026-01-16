@@ -213,11 +213,12 @@ var assemblies = [
   {
     "name": "GameServerApi",
     "classes": [
-      { "name": "GameServerApi.Controllers.GameController", "rp": "GameServerApi_GameController.html", "cl": 0, "ucl": 88, "cal": 88, "tl": 156, "cb": 0, "tb": 6, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
+      { "name": "GameServerApi.Configuration.JwtBearerConfiguration", "rp": "GameServerApi_JwtBearerConfiguration.html", "cl": 0, "ucl": 34, "cal": 34, "tl": 57, "cb": 0, "tb": 0, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
+      { "name": "GameServerApi.Controllers.GameController", "rp": "GameServerApi_GameController.html", "cl": 0, "ucl": 106, "cal": 106, "tl": 182, "cb": 0, "tb": 10, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
       { "name": "GameServerApi.Controllers.InventoryController", "rp": "GameServerApi_InventoryController.html", "cl": 0, "ucl": 39, "cal": 39, "tl": 84, "cb": 0, "tb": 4, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
       { "name": "GameServerApi.Controllers.UserController", "rp": "GameServerApi_UserController.html", "cl": 0, "ucl": 58, "cal": 58, "tl": 119, "cb": 0, "tb": 2, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
       { "name": "GameServerApi.Exceptions.GameException", "rp": "GameServerApi_GameException.html", "cl": 7, "ucl": 0, "cal": 7, "tl": 18, "cb": 0, "tb": 0, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
-      { "name": "GameServerApi.Hubs.ChatHub", "rp": "GameServerApi_ChatHub.html", "cl": 0, "ucl": 3, "cal": 3, "tl": 11, "cb": 0, "tb": 0, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
+      { "name": "GameServerApi.Hubs.ChatHub", "rp": "GameServerApi_ChatHub.html", "cl": 0, "ucl": 17, "cal": 17, "tl": 45, "cb": 0, "tb": 0, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
       { "name": "GameServerApi.Middlewares.ErrorHandlingMiddleware", "rp": "GameServerApi_ErrorHandlingMiddleware.html", "cl": 0, "ucl": 39, "cal": 39, "tl": 73, "cb": 0, "tb": 4, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
       { "name": "GameServerApi.Middlewares.ErrorHandlingMiddlewareExtensions", "rp": "GameServerApi_ErrorHandlingMiddlewareExtensions.html", "cl": 0, "ucl": 1, "cal": 1, "tl": 73, "cb": 0, "tb": 0, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
       { "name": "GameServerApi.Migrations.Inventory.InitialisationDeLaDB", "rp": "GameServerApi_InitialisationDeLaDB.html", "cl": 0, "ucl": 42, "cal": 42, "tl": 80, "cb": 0, "tb": 0, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
@@ -241,13 +242,14 @@ var assemblies = [
       { "name": "GameServerApi.Models.UserPass", "rp": "GameServerApi_UserPass.html", "cl": 0, "ucl": 7, "cal": 7, "tl": 15, "cb": 0, "tb": 0, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
       { "name": "GameServerApi.Models.UserPublic", "rp": "GameServerApi_UserPublic.html", "cl": 12, "ucl": 0, "cal": 12, "tl": 23, "cb": 0, "tb": 0, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
       { "name": "GameServerApi.Models.UserUpdate", "rp": "GameServerApi_UserUpdate.html", "cl": 9, "ucl": 0, "cal": 9, "tl": 17, "cb": 0, "tb": 0, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
-      { "name": "GameServerApi.Program", "rp": "GameServerApi_Program.html", "cl": 0, "ucl": 101, "cal": 101, "tl": 140, "cb": 0, "tb": 16, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
-      { "name": "GameServerApi.Services.GameService", "rp": "GameServerApi_GameService.html", "cl": 152, "ucl": 0, "cal": 152, "tl": 242, "cb": 19, "tb": 20, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
-      { "name": "GameServerApi.Services.InventoryService", "rp": "GameServerApi_InventoryService.html", "cl": 84, "ucl": 51, "cal": 135, "tl": 208, "cb": 21, "tb": 30, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
+      { "name": "GameServerApi.Program", "rp": "GameServerApi_Program.html", "cl": 0, "ucl": 104, "cal": 104, "tl": 143, "cb": 0, "tb": 16, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
+      { "name": "GameServerApi.Services.GameService", "rp": "GameServerApi_GameService.html", "cl": 144, "ucl": 0, "cal": 144, "tl": 227, "cb": 16, "tb": 16, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
+      { "name": "GameServerApi.Services.InventoryService", "rp": "GameServerApi_InventoryService.html", "cl": 87, "ucl": 56, "cal": 143, "tl": 220, "cb": 22, "tb": 32, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
       { "name": "GameServerApi.Services.JwtService", "rp": "GameServerApi_JwtService.html", "cl": 24, "ucl": 1, "cal": 25, "tl": 44, "cb": 1, "tb": 2, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
       { "name": "GameServerApi.Services.PassiveIncomeService", "rp": "GameServerApi_PassiveIncomeService.html", "cl": 27, "ucl": 3, "cal": 30, "tl": 58, "cb": 3, "tb": 4, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
       { "name": "GameServerApi.Services.PasswordService", "rp": "GameServerApi_PasswordService.html", "cl": 8, "ucl": 0, "cal": 8, "tl": 21, "cb": 0, "tb": 0, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
       { "name": "GameServerApi.Services.UserService", "rp": "GameServerApi_UserService.html", "cl": 82, "ucl": 20, "cal": 102, "tl": 161, "cb": 19, "tb": 22, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
+      { "name": "GameServerApi.Services.UserTrackerService", "rp": "GameServerApi_UserTrackerService.html", "cl": 13, "ucl": 0, "cal": 13, "tl": 32, "cb": 2, "tb": 2, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
     ]},
 ];
 
@@ -268,22 +270,22 @@ var riskHotspots = [
       { "value": 16, "exceeded": true },
     ]},
   {
-    "assembly": "GameServerApi", "class": "GameServerApi.Controllers.GameController", "reportPath": "GameServerApi_GameController.html", "methodName": "GetUserId()", "methodShortName": "GetUserId()", "fileIndex": 0, "line": 27,
+    "assembly": "GameServerApi", "class": "GameServerApi.Controllers.GameController", "reportPath": "GameServerApi_GameController.html", "methodName": "GetUserId()", "methodShortName": "GetUserId()", "fileIndex": 0, "line": 33,
     "metrics": [
       { "value": 42, "exceeded": true },
       { "value": 6, "exceeded": false },
     ]},
   {
-    "assembly": "GameServerApi", "class": "GameServerApi.Services.InventoryService", "reportPath": "GameServerApi_InventoryService.html", "methodName": "SeedAsync()", "methodShortName": "SeedAsync()", "fileIndex": 0, "line": 47,
+    "assembly": "GameServerApi", "class": "GameServerApi.Services.InventoryService", "reportPath": "GameServerApi_InventoryService.html", "methodName": "SeedAsync()", "methodShortName": "SeedAsync()", "fileIndex": 0, "line": 52,
     "metrics": [
       { "value": 42, "exceeded": true },
       { "value": 6, "exceeded": false },
     ]},
   {
-    "assembly": "GameServerApi", "class": "GameServerApi.Services.InventoryService", "reportPath": "GameServerApi_InventoryService.html", "methodName": "BuyItemAsync()", "methodShortName": "BuyItemAsync()", "fileIndex": 0, "line": 116,
+    "assembly": "GameServerApi", "class": "GameServerApi.Services.InventoryService", "reportPath": "GameServerApi_InventoryService.html", "methodName": "BuyItemAsync()", "methodShortName": "BuyItemAsync()", "fileIndex": 0, "line": 121,
     "metrics": [
-      { "value": 20, "exceeded": false },
-      { "value": 20, "exceeded": true },
+      { "value": 24, "exceeded": false },
+      { "value": 22, "exceeded": true },
     ]},
 ];
 

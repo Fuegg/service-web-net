@@ -54,10 +54,8 @@ public class GameServiceTests
         var service = new GameService(
             progressionDb, 
             inventoryDb, 
-            itemDb, 
-            userDb,
-            logger,
-            mockHub.Object
+            itemDb,
+            logger
         );
 
         return (service, progressionDb, inventoryDb, itemDb);
@@ -336,51 +334,5 @@ public class GameServiceTests
         // Vérifie que l'inventaire est toujours vide (on est passé dans le else)
         var items = await invDb.Inventories.Where(i => i.UserId == 1).ToListAsync();
         Assert.Empty(items);
-    }
-
-    [Fact]
-    public async Task ResetAsync_ShouldUseUnknownName_WhenUserRecordIsMissing()
-    {
-        // 1. ARRANGE : Configuration manuelle pour contrôler le Mock SignalR
-        var dbName = nameof(ResetAsync_ShouldUseUnknownName_WhenUserRecordIsMissing);
-
-        // Options des BDD
-        var progOpt = new DbContextOptionsBuilder<ProgressionContext>().UseInMemoryDatabase($"{dbName}_Prog").Options;
-        var invOpt = new DbContextOptionsBuilder<InventoryContext>().UseInMemoryDatabase($"{dbName}_Inv").Options;
-        var itemOpt = new DbContextOptionsBuilder<ItemContext>().UseInMemoryDatabase($"{dbName}_Item").Options;
-        var userOpt = new DbContextOptionsBuilder<UserContext>().UseInMemoryDatabase($"{dbName}_User").Options;
-
-        // Instanciation
-        var progDb = new ProgressionContext(progOpt);
-        var invDb = new InventoryContext(invOpt);
-        var itemDb = new ItemContext(itemOpt);
-        var userDb = new UserContext(userOpt); // Ce contexte restera VIDE (Pas de User)
-
-        // Création des Mocks pour SignalR
-        var mockHub = new Mock<IHubContext<ChatHub>>();
-        var mockClients = new Mock<IHubClients>();
-        var mockClientProxy = new Mock<IClientProxy>();
-
-        // Chaînage : Hub -> Clients -> All -> SendAsync
-        mockHub.Setup(x => x.Clients).Returns(mockClients.Object);
-        mockClients.Setup(x => x.All).Returns(mockClientProxy.Object);
-
-        // Création du service
-        var service = new GameService(progDb, invDb, itemDb, userDb, NullLogger<GameService>.Instance, mockHub.Object);
-
-        // Données : Juste la progression
-        progDb.Progressions.Add(new Progression { UserId = 99, Count = 1000, Multiplier = 1 });
-        await progDb.SaveChangesAsync();
-
-        // 2. ACT
-        await service.ResetAsync(99);
-
-        // 3. ASSERT
-        mockClientProxy.Verify(
-            client => client.SendCoreAsync(
-                "ReceiveMessage",
-                It.Is<object[]>(args => args.Length == 2 && args[1] != null && args[1].GetType() == typeof(string) && ((string)args[1]).Contains("Unknown")),
-                default),
-            Times.Once);
     }
 }
