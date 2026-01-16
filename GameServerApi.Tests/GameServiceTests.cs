@@ -55,9 +55,7 @@ public class GameServiceTests
             progressionDb, 
             inventoryDb, 
             itemDb, 
-            userDb,
-            logger,
-            mockHub.Object
+            logger
         );
 
         return (service, progressionDb, inventoryDb, itemDb);
@@ -366,7 +364,7 @@ public class GameServiceTests
         mockClients.Setup(x => x.All).Returns(mockClientProxy.Object);
 
         // Création du service
-        var service = new GameService(progDb, invDb, itemDb, userDb, NullLogger<GameService>.Instance, mockHub.Object);
+        var service = new GameService(progDb, invDb, itemDb, NullLogger<GameService>.Instance);
 
         // Données : Juste la progression
         progDb.Progressions.Add(new Progression { UserId = 99, Count = 1000, Multiplier = 1 });

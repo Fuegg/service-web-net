@@ -182,7 +182,7 @@ public class InventoryServiceTests
         // 2. ACT & 3. ASSERT
         var exception = await Assert.ThrowsAsync<GameException>(() => service.BuyItemAsync(TestUserId, TestItemId));
 
-        Assert.Equal("Inventory full for this item", exception.Message);
+        Assert.Equal("Inventory full", exception.Message);
         Assert.Equal("INVENTORY_FULL", exception.Code);
         Assert.Equal(400, exception.StatusCode);
     }
