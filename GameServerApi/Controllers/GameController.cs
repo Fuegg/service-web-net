@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 using Microsoft.Extensions.Logging;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.SignalR;
+using GameServerApi.Hubs;
 
 namespace GameServerApi.Controllers
 {
@@ -15,13 +17,17 @@ namespace GameServerApi.Controllers
     {
         private readonly GameService _gameService;
         private readonly ILogger<GameController> _logger;
+        private readonly IHubContext<ChatHub> _hubContext;
 
-        public GameController(GameService gameService,ILogger<GameController> logger)
-        {
-            _gameService = gameService;
-            _logger = logger;
-        }
-
+        public GameController(
+    GameService gameService,
+    ILogger<GameController> logger,
+    IHubContext<ChatHub> hubContext)
+{
+    _gameService = gameService;
+    _logger = logger;
+    _hubContext = hubContext;
+}
         // Helper pour récupérer l'ID depuis le JWT
         private int GetUserId()
         {
@@ -105,6 +111,12 @@ namespace GameServerApi.Controllers
             try
             {
                 var progression = await _gameService.ResetAsync(userId);
+                        await _hubContext.Clients.All.SendAsync(
+                "ReceiveMessage",
+                "SYSTEM",
+                $"Le joueur {userId} a effectué un reset ! Nouveau multiplicateur : x{progression.Multiplier}"
+            );
+
                 _logger.LogDebug("Progression reset pour UserId={UserId} : Count={Count}, Multiplier={Multiplier}, TotalClickValue={TotalClickValue}", 
                     userId, progression.Count, progression.Multiplier, progression.TotalClickValue);
                 return Ok(progression);
