@@ -37,20 +37,58 @@ namespace GameServerApi.Services
             }
 
             int itemBonus = progression.TotalClickValue;
-            int increment = progression.Multiplier * itemBonus + progression.Multiplier;
+            
+            // Calcul sécurisé de l'increment pour éviter l'overflow
+            long incrementLong = (long)progression.Multiplier * itemBonus + progression.Multiplier;
+            int increment;
+            
+            if (incrementLong > int.MaxValue)
+            {
+                increment = int.MaxValue;
+            }
+            else if (incrementLong < int.MinValue)
+            {
+                increment = int.MinValue;
+            }
+            else
+            {
+                increment = (int)incrementLong;
+            }
 
             _logger.LogDebug(
             "Click: Multiplier={Multiplier}, ItemBonus={ItemBonus}, Increment={Increment}",
             progression.Multiplier, itemBonus, increment);
 
-            // Plafonner pour éviter le débordement
-            if (progression.Count <= int.MaxValue - increment)
+            // Appliquer l'increment en évitant overflow et underflow
+            if (increment > 0)
             {
-                progression.Count += increment;
+                // Ajout positif : vérifier l'overflow
+                if (progression.Count <= int.MaxValue - increment)
+                {
+                    progression.Count += increment;
+                }
+                else
+                {
+                    progression.Count = int.MaxValue;
+                }
             }
-            else
+            else if (increment < 0)
             {
-                progression.Count = int.MaxValue;
+                // Ajout négatif (soustraction) : vérifier qu'on ne passe pas en négatif
+                if (progression.Count >= -increment)
+                {
+                    progression.Count += increment;
+                }
+                else
+                {
+                    progression.Count = 0;
+                }
+            }
+            
+            // Sécurité finale pour garantir qu'on ne passe jamais en négatif
+            if (progression.Count < 0)
+            {
+                progression.Count = 0;
             }
             
             progression.BestScore = Math.Max(progression.BestScore, progression.Count);

@@ -195,6 +195,13 @@ namespace GameServerApi.Services
                 {
                     progression.TotalClickValue = totalClickValue;
                     progression.Count -= item.Price;
+                    
+                    // Empêcher les valeurs négatives
+                    if (progression.Count < 0)
+                    {
+                        progression.Count = 0;
+                    }
+                    
                     await _progressionDb.SaveChangesAsync();
                 }
             }
