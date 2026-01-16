@@ -43,7 +43,16 @@ namespace GameServerApi.Services
             "Click: Multiplier={Multiplier}, ItemBonus={ItemBonus}, Increment={Increment}",
             progression.Multiplier, itemBonus, increment);
 
-            progression.Count += increment;
+            // Plafonner pour éviter le débordement
+            if (progression.Count <= int.MaxValue - increment)
+            {
+                progression.Count += increment;
+            }
+            else
+            {
+                progression.Count = int.MaxValue;
+            }
+            
             progression.BestScore = Math.Max(progression.BestScore, progression.Count);
 
             await _progressionDb.SaveChangesAsync();
