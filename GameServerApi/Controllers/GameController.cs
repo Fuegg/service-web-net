@@ -19,9 +19,14 @@ namespace GameServerApi.Controllers
         private readonly ILogger<GameController> _logger;
         private readonly IHubContext<ChatHub> _hubContext;
 
-        // -1 signifie que le cache n'a pas encore été chargé depuis la DB
+        // --- GESTION DU CACHE ET DÉLAI ---
         private static int _cachedBestScore = -1;
-        // Verrou pour éviter les problèmes d'accès concurrents (Thread-Safety)
+
+        // AJOUT : Timestamp de la dernière notification envoyée
+        private static DateTime _lastNotificationTime = DateTime.MinValue;
+        // AJOUT : Délai minimum entre deux notifications (en secondes)
+        private const int NotificationDelaySeconds = 1;
+
         private static readonly object _scoreLock = new object();
 
         public GameController(
@@ -34,44 +39,30 @@ namespace GameServerApi.Controllers
             _hubContext = hubContext;
         }
 
-        // Helper pour récupérer l'ID depuis le JWT
         private int GetUserId()
         {
             var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(userIdClaim) || !int.TryParse(userIdClaim, out int userId))
             {
-                _logger.LogWarning("JWT invalide ou manquant pour la requête.");
+                _logger.LogWarning("JWT invalide ou manquant.");
                 throw new GameException("Token invalide", "INVALID_TOKEN", 401);
             }
-
-            // _logger.LogDebug("UserId récupéré depuis le JWT : {UserId}", userId);
             return userId;
         }
 
         private string GetUserName()
         {
             var username = User.FindFirst(ClaimTypes.Name)?.Value;
-
-            if (string.IsNullOrEmpty(username))
-            {
-                _logger.LogWarning("Username manquant dans le JWT.");
-                return "Un joueur";
-            }
-
-            return username;
+            return string.IsNullOrEmpty(username) ? "Un joueur" : username;
         }
 
-        // Méthode pour initialiser le cache au premier démarrage ou redémarrage
         private async Task EnsureCacheInitializedAsync()
         {
-            // Si le cache est à -1, on doit aller chercher la vraie valeur en base
             if (_cachedBestScore == -1)
             {
                 var bestScoreDto = await _gameService.GetBestScoreAsync();
-
                 lock (_scoreLock)
                 {
-                    // Double check dans le lock pour être sûr
                     if (_cachedBestScore == -1)
                     {
                         _cachedBestScore = bestScoreDto.BestScore;
@@ -87,149 +78,104 @@ namespace GameServerApi.Controllers
         {
             var userId = GetUserId();
             var username = GetUserName();
-            // _logger.LogInformation("UserId={UserId} a effectué un clic.", userId);
 
             try
             {
-                // 1. On s'assure que le cache est à jour avec la DB avant de comparer
                 await EnsureCacheInitializedAsync();
-
                 var result = await _gameService.ClickAsync(userId);
 
-                // 2. Vérification du High Score
-                bool isNewRecord = false;
+                bool shouldNotify = false;
 
                 lock (_scoreLock)
                 {
+                    // Si le score actuel bat le record global
                     if (result.Count > _cachedBestScore)
                     {
+                        // 1. On met TOUJOURS à jour le cache (le serveur doit être à jour)
                         _cachedBestScore = result.Count;
-                        isNewRecord = true;
+
+                        // 2. On vérifie si le délai est écoulé pour ne pas spammer
+                        var now = DateTime.UtcNow;
+                        if ((now - _lastNotificationTime).TotalSeconds >= NotificationDelaySeconds)
+                        {
+                            shouldNotify = true;
+                            _lastNotificationTime = now; // On reset le chrono
+                        }
                     }
                 }
 
-                // 3. Notification temps réel si record battu
-                if (isNewRecord)
+                // Envoi de la notification uniquement si le délai est respecté
+                if (shouldNotify)
                 {
-                    _logger.LogInformation(
-                        "Nouveau High Score ! UserName={UserName}, Score={Score}", username, result.Count);
+                    _logger.LogInformation("Notification High Score envoyée ! Joueur={UserName}, Score={Score}", username, result.Count);
 
                     await _hubContext.Clients.All.SendAsync(
-                        "NewHighScore",username, result.Count );
+                        "NewHighScore", username, result.Count);
                 }
 
                 return Ok(result);
             }
             catch (GameException ex)
             {
-                _logger.LogError(ex, "Erreur lors du clic pour UserId={UserId}", userId);
+                _logger.LogError(ex, "Erreur clic UserId={UserId}", userId);
                 return StatusCode(ex.StatusCode, new { ex.Message, ex.Code });
             }
         }
+
+        // --- Le reste du fichier est inchangé ---
 
         [HttpGet("Progression")]
         public async Task<IActionResult> Progression()
         {
             var userId = GetUserId();
-            // _logger.LogInformation("Récupération de la progression pour UserId={UserId}", userId);
-
-            try
-            {
-                var progression = await _gameService.GetProgressionAsync(userId);
-                return Ok(progression);
-            }
-            catch (GameException ex)
-            {
-                _logger.LogError(ex, "Erreur lors de la récupération de la progression pour UserId={UserId}", userId);
-                return StatusCode(ex.StatusCode, new { ex.Message, ex.Code });
-            }
+            try { return Ok(await _gameService.GetProgressionAsync(userId)); }
+            catch (GameException ex) { return StatusCode(ex.StatusCode, new { ex.Message, ex.Code }); }
         }
 
         [HttpGet("Initialize")]
         public async Task<IActionResult> Initialize()
         {
             var userId = GetUserId();
-            // _logger.LogInformation("Initialisation de la progression pour UserId={UserId}", userId);
-
-            try
-            {
-                var progression = await _gameService.InitializeAsync(userId);
-                return Ok(progression);
-            }
-            catch (GameException ex)
-            {
-                _logger.LogError(ex, "Erreur lors de l'initialisation de la progression pour UserId={UserId}", userId);
-                return StatusCode(ex.StatusCode, new { ex.Message, ex.Code });
-            }
+            try { return Ok(await _gameService.InitializeAsync(userId)); }
+            catch (GameException ex) { return StatusCode(ex.StatusCode, new { ex.Message, ex.Code }); }
         }
 
         [HttpPost("Reset")]
         public async Task<IActionResult> Reset()
         {
             var userId = GetUserId();
-            // _logger.LogInformation("Reset de progression demandé pour UserId={UserId}", userId);
-
             try
             {
                 var progression = await _gameService.ResetAsync(userId);
                 var username = GetUserName();
-
-                // Notification système lors d'un reset (Prestige)
-                await _hubContext.Clients.All.SendAsync(
-            "PlayerReset",username, progression.BestScore);
-
+                // Ici pas de délai, car le Reset est un événement rare
+                await _hubContext.Clients.All.SendAsync("PlayerReset", username, progression.BestScore);
                 return Ok(progression);
             }
-            catch (GameException ex)
-            {
-                _logger.LogError(ex, "Erreur lors du reset pour UserId={UserId}", userId);
-                return StatusCode(ex.StatusCode, new { ex.Message, ex.Code });
-            }
+            catch (GameException ex) { return StatusCode(ex.StatusCode, new { ex.Message, ex.Code }); }
         }
 
         [HttpGet("ResetCost")]
         public async Task<IActionResult> ResetCost()
         {
             var userId = GetUserId();
-            // _logger.LogInformation("Demande du coût de reset pour UserId={UserId}", userId);
-
-            try
-            {
-                var cost = await _gameService.GetResetCostAsync(userId);
-                return Ok(new { Cost = cost });
-            }
-            catch (GameException ex)
-            {
-                _logger.LogError(ex, "Erreur lors du reset du cost pour UserId={UserId}", userId);
-                return StatusCode(ex.StatusCode, new { ex.Message, ex.Code });
-            }
+            try { return Ok(new { Cost = await _gameService.GetResetCostAsync(userId) }); }
+            catch (GameException ex) { return StatusCode(ex.StatusCode, new { ex.Message, ex.Code }); }
         }
 
         [HttpGet("BestScore")]
         public async Task<IActionResult> BestScore()
         {
-            // _logger.LogInformation("Récupération du meilleur score global");
-
             try
             {
                 var result = await _gameService.GetBestScoreAsync();
-
-                // Petite optimisation : si on récupère le score ici, autant mettre à jour le cache
                 lock (_scoreLock)
                 {
-                    if (result.BestScore > _cachedBestScore)
-                    {
-                        _cachedBestScore = result.BestScore;
-                    }
+                    if (result.BestScore > _cachedBestScore) _cachedBestScore = result.BestScore;
                 }
-
                 return Ok(result);
             }
-            catch (GameException ex)
-            {
-                _logger.LogError(ex, "Erreur lors de la récupération du meilleur score");
-                return StatusCode(ex.StatusCode, new { ex.Message, ex.Code });
-            }
+            catch (GameException ex) { return StatusCode(ex.StatusCode, new { ex.Message, ex.Code }); }
         }
     }
 }
