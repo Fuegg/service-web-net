@@ -7,7 +7,9 @@ Marin CHAUVET F2
 Dylan FLOTTE F5
 
 ## Utilisateurs :
-  "pseudo": "fieg",  
+  "pseudo": "user",  
+  "mdp": "123",
+  "pseudo": "admin",  
   "mdp": "123"
 
 ## IMPORTANT :
