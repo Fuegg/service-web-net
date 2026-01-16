@@ -176,10 +176,7 @@ namespace GameServerApi.Controllers
 
                 // Notification système lors d'un reset (Prestige)
                 await _hubContext.Clients.All.SendAsync(
-                    "ReceiveMessage",
-                    "SYSTEM",
-                    $"{username} a reset son score de {progression.BestScore} points !"
-                );
+            "PlayerReset",username, progression.BestScore);
 
                 return Ok(progression);
             }
