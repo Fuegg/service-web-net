@@ -69,6 +69,8 @@ public class Program
                     IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret)),
                     RoleClaimType = ClaimTypes.Role
                 };
+                
+                options.Events = GameServerApi.Configuration.JwtBearerConfiguration.CreateEvents();
             });
 
         // Authorization
