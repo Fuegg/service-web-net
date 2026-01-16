@@ -70,19 +70,6 @@ namespace GameServerApi.Controllers
                     "Résultat du clic pour UserId={UserId} : Count={Count}, Multiplier={Multiplier}, CachedBestScore={CachedBestScore}", 
                     userId, result.Count, result.Multiplier, _cachedBestScore
                 );
-                    if (result.Count > _cachedBestScore)
-            {
-                _cachedBestScore = result.Count;
-
-                _logger.LogInformation(
-                    "Nouveau High Score ! UserName={UserName}, Score={Score}", username, result.Count);
-
-                await _hubContext.Clients.All.SendAsync(
-                    "NewHighScore",
-                    new { UserName = username, Score = result.Count }
-                );
-                
-                }
             return Ok(result);
             }
             catch (GameException ex)
@@ -143,10 +130,7 @@ namespace GameServerApi.Controllers
                 var progression = await _gameService.ResetAsync(userId);
                 var username = GetUserName();
                 await _hubContext.Clients.All.SendAsync(
-                "ReceiveMessage",
-                "SYSTEM",
-                $"{username} a reset son score de {progression.BestScore} points !"
-            );
+            "PlayerReset",username, progression.BestScore);
 
                 _logger.LogDebug("Progression reset pour UserId={UserId} : Count={Count}, Multiplier={Multiplier}, TotalClickValue={TotalClickValue}", 
                     userId, progression.Count, progression.Multiplier, progression.TotalClickValue);
