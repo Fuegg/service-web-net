@@ -27,6 +27,7 @@ public class Program
         builder.Services.AddDbContext<InventoryContext>();
 
         builder.Services.AddSingleton<PasswordService>();
+        builder.Services.AddSingleton<IUserTrackerService, UserTrackerService>();
         builder.Services.AddScoped<JwtService>();
         builder.Services.AddScoped<UserService>();
         builder.Services.AddScoped<InventoryService>();
