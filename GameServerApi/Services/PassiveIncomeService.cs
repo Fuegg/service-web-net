@@ -35,7 +35,10 @@ namespace GameServerApi.Services
 
                         foreach (var progression in allProgressions)
                         {
-                            progression.Count += 1; 
+                            if (progression.Count < int.MaxValue)
+                            {
+                                progression.Count += 1;
+                            }
                         }
 
                         await db.SaveChangesAsync(stoppingToken);
