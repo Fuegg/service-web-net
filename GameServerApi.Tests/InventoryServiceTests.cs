@@ -55,14 +55,13 @@ public class InventoryServiceTests
             itemDb,
             inventoryDb,
             progressionDb,
-            NullLogger<InventoryService>.Instance, // Logger
-            mockHub.Object                         // Hub (CORRECTION ICI)
+            NullLogger<InventoryService>.Instance,
+            mockHub.Object                         
         );
 
         return (service, userDb, progressionDb, itemDb, inventoryDb);
     }
 
-    // Méthode d'aide pour initialiser les données de base nécessaires pour un achat
     private async Task InitializeDataAsync(UserContext userDb, ProgressionContext progressionDb, ItemContext itemDb, int currentCount, int currentClickValue)
     {
         // 1. Ajouter un utilisateur
@@ -91,7 +90,6 @@ public class InventoryServiceTests
         await itemDb.SaveChangesAsync();
     }
 
-    // --- Succès Achat (Nouvel Item) ---
     [Fact]
     public async Task BuyItemAsync_ShouldDebitMoneyAndAddNewItem_WhenUserHasNoItem()
     {
@@ -105,14 +103,13 @@ public class InventoryServiceTests
         // 2. ACT
         var inventoryResult = await service.BuyItemAsync(TestUserId, TestItemId);
 
-        // 3. ASSERT - Vérifications de l'inventaire
+        // 3. ASSERT
         Assert.Single(inventoryResult);
         var entry = inventoryResult[0];
         Assert.Equal(TestUserId, entry.UserId);
         Assert.Equal(TestItemId, entry.ItemId);
         Assert.Equal(1, entry.Quantity);
 
-        // 3. ASSERT - Vérifications de la progression
         var updatedProgression = await progressionDb.Progressions.SingleOrDefaultAsync(p => p.UserId == TestUserId);
 
         Assert.NotNull(updatedProgression);
@@ -120,7 +117,6 @@ public class InventoryServiceTests
         Assert.Equal(expectedTotalClickValue, updatedProgression.TotalClickValue + 1);
     }
 
-    // --- Succès Achat (Incrémentation Quantité) ---
     [Fact]
     public async Task BuyItemAsync_ShouldDebitMoneyAndIncrementItemQuantity_WhenUserAlreadyHasItem()
     {
@@ -137,12 +133,11 @@ public class InventoryServiceTests
         // 2. ACT
         var inventoryResult = await service.BuyItemAsync(TestUserId, TestItemId);
 
-        // 3. ASSERT - Vérifications de l'inventaire
+        // 3. ASSERT
         Assert.Single(inventoryResult);
         var entry = inventoryResult[0];
         Assert.Equal(2, entry.Quantity);
 
-        // 3. ASSERT - Vérifications de la progression
         var updatedProgression = await progressionDb.Progressions.SingleOrDefaultAsync(p => p.UserId == TestUserId);
 
         Assert.NotNull(updatedProgression);
@@ -150,7 +145,6 @@ public class InventoryServiceTests
         Assert.Equal(expectedTotalClickValue, updatedProgression.TotalClickValue + 1);
     }
 
-    // --- Échec (Argent Insuffisant) ---
     [Fact]
     public async Task BuyItemAsync_ShouldThrowException_WhenNotEnoughMoney()
     {
@@ -171,7 +165,6 @@ public class InventoryServiceTests
         Assert.Empty(await inventoryDb.Inventories.ToListAsync());
     }
 
-    // --- Échec (Inventaire Plein) ---
     [Fact]
     public async Task BuyItemAsync_ShouldThrowException_WhenInventoryFull()
     {
@@ -199,7 +192,6 @@ public class InventoryServiceTests
         Assert.Equal(400, exception.StatusCode);
     }
 
-    // --- Test de récupération des items ---
     [Fact]
     public async Task GetItemsAsync_ShouldReturnListOfItems_WhenItemsExist()
     {
@@ -221,7 +213,6 @@ public class InventoryServiceTests
         Assert.Contains(result, i => i.Name == "Sword");
     }
 
-    // --- Échec (Utilisateur introuvable) ---
     [Fact]
     public async Task BuyItemAsync_ShouldThrowException_WhenUserNotFound()
     {
