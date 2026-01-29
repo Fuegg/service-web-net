@@ -99,6 +99,7 @@ namespace GameServerApi.Services
                 progression.Count = 0;
             }
             
+            int oldBestScore = progression.BestScore;
             progression.BestScore = Math.Max(progression.BestScore, progression.Count);
 
             await _progressionDb.SaveChangesAsync();
