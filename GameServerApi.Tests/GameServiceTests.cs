@@ -15,7 +15,6 @@ namespace GameServerApi.Tests;
 
 public class GameServiceTests
 {
-    // --- Configuration (Setup) ---
 
     private (GameService Service, ProgressionContext ProgressionDb, InventoryContext InventoryDb, ItemContext ItemDb) SetupTestServices(string dbName)
     {
@@ -61,15 +60,13 @@ public class GameServiceTests
         return (service, progressionDb, inventoryDb, itemDb);
     }
 
-    // --- Tests pour ClickAsync ---
-
     [Fact]
     public async Task ClickAsync_ShouldIncreaseCountAndBestScore_WhenUserExists()
     {
         // ARRANGE
         var (service, progDb, _, _) = SetupTestServices(nameof(ClickAsync_ShouldIncreaseCountAndBestScore_WhenUserExists));
 
-        // Setup : Multiplier 2, BonusItems 5. Formule : 2 * 5 + 2 = 12 points par clic.
+        // Multiplier 2, BonusItems 5. Formule : 2 * 5 + 2 = 12 points par clic.
         await progDb.Progressions.AddAsync(new Progression
         {
             UserId = 1,
@@ -104,8 +101,6 @@ public class GameServiceTests
         Assert.Equal(400, ex.StatusCode);
     }
 
-    // --- Tests pour GetProgressionAsync ---
-
     [Fact]
     public async Task GetProgressionAsync_ShouldReturnData_WhenUserExists()
     {
@@ -133,7 +128,6 @@ public class GameServiceTests
         Assert.Equal("NO_PROGRESSION", ex.Code);
     }
 
-    // --- Tests pour InitializeAsync ---
 
     [Fact]
     public async Task InitializeAsync_ShouldCreateNewProgression_WhenNoneExists()
@@ -168,8 +162,6 @@ public class GameServiceTests
         Assert.Equal(400, ex.StatusCode);
     }
 
-    // --- Tests pour GetResetCostAsync ---
-
     [Fact]
     public async Task GetResetCostAsync_ShouldCalculateCorrectly()
     {
@@ -198,8 +190,6 @@ public class GameServiceTests
         Assert.Equal("NO_PROGRESSION", ex.Code);
     }
 
-    // --- Tests pour ResetAsync ---
-
     [Fact]
     public async Task ResetAsync_ShouldResetProgressionAndClearInventory_WhenEnoughClicks()
     {
@@ -207,7 +197,7 @@ public class GameServiceTests
         var (service, progDb, invDb, _) = SetupTestServices(nameof(ResetAsync_ShouldResetProgressionAndClearInventory_WhenEnoughClicks));
 
         // Cout pour Multiplier 1 (1.5^(1-1) = 1) -> 100 * 1 = 100.
-        // On donne 150 Count à l'user (suffisant).
+        // On donne 150 Count à l'user.
         await progDb.Progressions.AddAsync(new Progression
         {
             UserId = 1,
@@ -216,7 +206,6 @@ public class GameServiceTests
             TotalClickValue = 50
         });
 
-        // Utilisation du constructeur (Id, UserId, ItemId, Quantity) au lieu des accolades
         await invDb.Inventories.AddAsync(new InventoryEntry(0, 1, 10, 5));
         await invDb.Inventories.AddAsync(new InventoryEntry(0, 2, 10, 1));
 
@@ -227,7 +216,6 @@ public class GameServiceTests
         var result = await service.ResetAsync(1);
 
         // ASSERT
-        // 1. Vérification Progression
         Assert.Equal(0, result.Count);
         Assert.Equal(2, result.Multiplier);
         Assert.Equal(0, result.TotalClickValue);
@@ -235,7 +223,6 @@ public class GameServiceTests
         var dbProg = await progDb.Progressions.FirstAsync(p => p.UserId == 1);
         Assert.Equal(2, dbProg.Multiplier);
 
-        // 2. Vérification Inventaire
         var userInventory = await invDb.Inventories.Where(i => i.UserId == 1).ToListAsync();
         var otherUserInventory = await invDb.Inventories.Where(i => i.UserId == 2).ToListAsync();
 
@@ -270,7 +257,6 @@ public class GameServiceTests
         Assert.Equal("NO_PROGRESSION", ex.Code);
     }
 
-    // --- Tests pour GetBestScoreAsync ---
 
     [Fact]
     public async Task GetBestScoreAsync_ShouldReturnHighestScore()
@@ -309,29 +295,26 @@ public class GameServiceTests
     [Fact]
     public async Task ResetAsync_ShouldLogDebug_WhenInventoryIsAlreadyEmpty()
     {
-        // 1. ARRANGE : On utilise un nom unique pour avoir une BDD vierge
+        // 1. ARRANGE
         var (service, progDb, invDb, _) = SetupTestServices(nameof(ResetAsync_ShouldLogDebug_WhenInventoryIsAlreadyEmpty));
 
-        // On ajoute une progression valide (Assez de clicks pour reset)
         await progDb.Progressions.AddAsync(new Progression
         {
             UserId = 1,
-            Count = 500,     // Supérieur au coût
+            Count = 500,
             Multiplier = 1,
             TotalClickValue = 10
         });
         await progDb.SaveChangesAsync();
 
-        // IMPORTANT : On n'ajoute RIEN dans invDb (Inventaire vide)
 
         // 2. ACT
         var result = await service.ResetAsync(1);
 
         // 3. ASSERT
-        Assert.Equal(0, result.Count); // Le reset a bien fonctionné
+        Assert.Equal(0, result.Count);
         Assert.Equal(2, result.Multiplier);
 
-        // Vérifie que l'inventaire est toujours vide (on est passé dans le else)
         var items = await invDb.Inventories.Where(i => i.UserId == 1).ToListAsync();
         Assert.Empty(items);
     }

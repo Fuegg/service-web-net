@@ -62,16 +62,15 @@ public class PassiveIncomeServiceTests
         try { await task; } catch (TaskCanceledException) { }
 
         var user1 = await dbContext.Progressions.FindAsync(1);
-        Assert.Equal(11, user1!.Count); // Utilisation de ! pour ignorer le warning null ici si on est sûr
+        Assert.Equal(11, user1!.Count);
 
-        // CORRECTION des warnings CS8602 et CS8620 ci-dessous
         _loggerMock.Verify(
             x => x.Log(
                 LogLevel.Information,
                 It.IsAny<EventId>(),
-                It.Is<It.IsAnyType>((v, t) => v.ToString()!.Contains("Revenu passif distribué")), // v.ToString() peut être null, on force avec ! ou ?.
+                It.Is<It.IsAnyType>((v, t) => v.ToString()!.Contains("Revenu passif distribué")), 
                 null,
-                It.IsAny<Func<It.IsAnyType, Exception?, string>>()), // Ajout du '?' après Exception
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
             Times.AtLeastOnce);
     }
 
@@ -92,14 +91,13 @@ public class PassiveIncomeServiceTests
 
         try { await task; } catch (TaskCanceledException) { } catch (Exception) { }
 
-        // CORRECTION des warnings CS8602 et CS8620 ci-dessous
         _loggerMock.Verify(
             x => x.Log(
                 LogLevel.Error,
                 It.IsAny<EventId>(),
                 It.Is<It.IsAnyType>((v, t) => v.ToString()!.Contains("Erreur lors de la distribution")),
                 It.IsAny<Exception>(),
-                It.IsAny<Func<It.IsAnyType, Exception?, string>>()), // Ajout du '?' après Exception
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
             Times.AtLeastOnce);
     }
 }

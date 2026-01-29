@@ -3,7 +3,7 @@ using GameServerApi.Models;
 using GameServerApi.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Logging.Abstractions; // <--- AJOUT IMPORTANT
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Xunit;
 
@@ -25,7 +25,7 @@ public class UserServiceTests
             .UseInMemoryDatabase(databaseName: $"{dbName}_ProgressionDb")
             .Options;
 
-        // Création des contextes (ils seront 'await using' dans les tests)
+        // Création des contextes
         var userContext = new UserContext(userOptions);
         var inventoryContext = new InventoryContext(inventoryOptions);
         var progressionContext = new ProgressionContext(progressionOptions);
@@ -46,13 +46,11 @@ public class UserServiceTests
             jwtService,
             inventoryContext,
             progressionContext,
-            NullLogger<UserService>.Instance // <--- CORRECTION ICI
+            NullLogger<UserService>.Instance
         );
 
         return (userService, userContext);
     }
-
-    // --- Tests pour RegisterAsync ---
 
     [Fact]
     public async Task RegisterAsync_ShouldCreateFirstUserAsAdmin_WhenValidData()
@@ -68,7 +66,6 @@ public class UserServiceTests
         Assert.False(string.IsNullOrEmpty(result.Token));
         Assert.Equal("TestAdmin", result.User.Username);
 
-        // Vérifier que l'user est bien en BDD avec le rôle Admin
         var userInDb = await userContext.Users.FirstOrDefaultAsync(u => u.Username == "TestAdmin");
         Assert.NotNull(userInDb);
         Assert.Equal(Role.Admin, userInDb.Role);
@@ -79,7 +76,6 @@ public class UserServiceTests
     {
         // 1. ARRANGE
         var (userService, userContext) = SetupUserService(nameof(RegisterAsync_ShouldCreateSubsequentUserAsUser_WhenValidData));
-        // Créer un premier utilisateur pour s'assurer que la BDD n'est pas vide
         await userService.RegisterAsync(new UserInfo { Username = "ExistingAdmin", Password = "Password123!" });
 
         var newUserInfo = new UserInfo { Username = "TestUser", Password = "Password123!" };
@@ -91,7 +87,7 @@ public class UserServiceTests
         Assert.False(string.IsNullOrEmpty(result.Token));
         Assert.Equal("TestUser", result.User.Username);
 
-        // Vérifier que le nouvel user est en BDD avec le rôle User
+
         var userInDb = await userContext.Users.FirstOrDefaultAsync(u => u.Username == "TestUser");
         Assert.NotNull(userInDb);
         Assert.Equal(Role.User, userInDb.Role);
@@ -104,7 +100,6 @@ public class UserServiceTests
         var (userService, _) = SetupUserService(nameof(RegisterAsync_ShouldThrowException_WhenUsernameAlreadyExists));
         var userInfo = new UserInfo { Username = "ExistingUser", Password = "Password123!" };
 
-        // Enregistrer l'utilisateur une première fois
         await userService.RegisterAsync(userInfo);
 
         // 2. ACT & 3. ASSERT
@@ -115,7 +110,6 @@ public class UserServiceTests
         Assert.Equal(409, exception.StatusCode);
     }
 
-    // --- Tests pour AuthenticateAsync (Login) ---
 
     [Fact]
     public async Task AuthenticateAsync_ShouldReturnTokenAndUser_WhenCredentialsAreValid()
@@ -212,7 +206,6 @@ public class UserServiceTests
         }
     }
 
-    // --- Tests pour UpdateAsync ---
 
     [Fact]
     public async Task UpdateAsync_ShouldUpdateUserProperties_WhenUserExists()
@@ -255,7 +248,6 @@ public class UserServiceTests
         Assert.Equal(404, exception.StatusCode);
     }
 
-    // --- Tests pour DeleteAsync ---
 
     [Fact]
     public async Task DeleteAsync_ShouldRemoveUserAndRelatedData_WhenUserExists()
@@ -301,7 +293,6 @@ public class UserServiceTests
         Assert.Equal("USER_NOT_FOUND", exception.Code);
     }
 
-    // --- Tests pour GetAllAsync & Search ---
 
     [Fact]
     public async Task GetAllAsync_ShouldReturnAllUsers()

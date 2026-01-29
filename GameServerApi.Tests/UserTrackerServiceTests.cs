@@ -13,12 +13,11 @@ public class UserTrackerServiceTests
         var service = new UserTrackerService();
 
         // 2. ACT
-        // On connecte un premier utilisateur
         var result = await service.UserConnectedAsync();
 
         // 3. ASSERT
         Assert.Equal(1, result);
-        Assert.Equal(1, service.GetOnlineUsers()); // Vérifie aussi la méthode GetOnlineUsers
+        Assert.Equal(1, service.GetOnlineUsers());
     }
 
     [Fact]
@@ -26,7 +25,6 @@ public class UserTrackerServiceTests
     {
         // 1. ARRANGE
         var service = new UserTrackerService();
-        // On simule d'abord une connexion pour avoir compteur = 1
         await service.UserConnectedAsync();
 
         // 2. ACT
@@ -42,14 +40,11 @@ public class UserTrackerServiceTests
     {
         // 1. ARRANGE
         var service = new UserTrackerService();
-        // Le compteur est à 0 par défaut
 
         // 2. ACT
-        // On tente de déconnecter quelqu'un alors qu'il n'y a personne
         var result = await service.UserDisconnectedAsync();
 
         // 3. ASSERT
-        // Le compteur doit rester à 0, il ne doit pas passer à -1
         Assert.Equal(0, result);
         Assert.Equal(0, service.GetOnlineUsers());
     }
@@ -60,7 +55,7 @@ public class UserTrackerServiceTests
         // 1. ARRANGE
         var service = new UserTrackerService();
         await service.UserConnectedAsync();
-        await service.UserConnectedAsync(); // Compteur = 2
+        await service.UserConnectedAsync(); 
 
         // 2. ACT
         var count = service.GetOnlineUsers();
