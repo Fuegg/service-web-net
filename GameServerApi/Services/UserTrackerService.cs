@@ -13,14 +13,12 @@ public class UserTrackerService : IUserTrackerService
 
     public Task<int> UserConnectedAsync()
     {
-        // Incrémentation atomique (thread-safe)
         Interlocked.Increment(ref _onlineUsers);
         return Task.FromResult(_onlineUsers);
     }
 
     public Task<int> UserDisconnectedAsync()
     {
-        // Décrémentation atomique, on évite le négatif par sécurité
         if (_onlineUsers > 0)
         {
             Interlocked.Decrement(ref _onlineUsers);
