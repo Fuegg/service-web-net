@@ -1,6 +1,8 @@
 using GameServerApi.Exceptions;
 using GameServerApi.Models;
-using Microsoft.EntityFrameworkCore; 
+using GameServerApi.Hubs;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.SignalR;
 
 namespace GameServerApi.Services
 {
@@ -10,17 +12,23 @@ namespace GameServerApi.Services
         private readonly InventoryContext _inventoryDb;
         private readonly ItemContext _itemDb;
         private readonly ILogger<GameService> _logger;
+        private readonly IHubContext<ChatHub> _hubContext;
+        private readonly IUserTrackerService _userTracker;
 
         public GameService(
     ProgressionContext progressionDb,
     InventoryContext inventoryDb,
     ItemContext itemDb,
-    ILogger<GameService> logger)
+    ILogger<GameService> logger,
+    IHubContext<ChatHub> hubContext,
+    IUserTrackerService userTracker)
 {
     _progressionDb = progressionDb;
     _inventoryDb = inventoryDb;
     _itemDb = itemDb;
     _logger = logger;
+    _hubContext = hubContext;
+    _userTracker = userTracker;
 }
 
     //click 
@@ -94,6 +102,17 @@ namespace GameServerApi.Services
             progression.BestScore = Math.Max(progression.BestScore, progression.Count);
 
             await _progressionDb.SaveChangesAsync();
+
+            // Envoyer un événement BestScoreUpdate si le record a été battu
+            if (progression.BestScore > oldBestScore)
+            {
+                var connectionId = _userTracker.GetConnectionIdByUserId(userId);
+                if (connectionId != null)
+                {
+                    _logger.LogInformation("Nouveau record pour UserId={UserId}: {BestScore}", userId, progression.BestScore);
+                    await _hubContext.Clients.Client(connectionId).SendAsync("BestScoreUpdate", progression.BestScore);
+                }
+            }
 
             return new ClickResponse
             {
