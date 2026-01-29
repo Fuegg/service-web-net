@@ -19,12 +19,10 @@ namespace GameServerApi.Controllers
         private readonly ILogger<GameController> _logger;
         private readonly IHubContext<ChatHub> _hubContext;
 
-        // --- GESTION DU CACHE ET DÉLAI ---
         private static int _cachedBestScore = -1;
 
-        // AJOUT : Timestamp de la dernière notification envoyée
         private static DateTime _lastNotificationTime = DateTime.MinValue;
-        // AJOUT : Délai minimum entre deux notifications (en secondes)
+
         private const int NotificationDelaySeconds = 1;
 
         private static readonly object _scoreLock = new object();
@@ -122,8 +120,6 @@ namespace GameServerApi.Controllers
             }
         }
 
-        // --- Le reste du fichier est inchangé ---
-
         [HttpGet("Progression")]
         public async Task<IActionResult> Progression()
         {
@@ -148,7 +144,6 @@ namespace GameServerApi.Controllers
             {
                 var progression = await _gameService.ResetAsync(userId);
                 var username = GetUserName();
-                // Ici pas de délai, car le Reset est un événement rare
                 await _hubContext.Clients.All.SendAsync("PlayerReset", username, progression.BestScore);
                 return Ok(progression);
             }
