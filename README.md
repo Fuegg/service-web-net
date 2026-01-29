@@ -12,7 +12,7 @@ Ce projet expose une API REST ainsi que des hubs temps réel pour la gestion d'u
 | Marin CHAUVET | F2 |
 | Dylan FLOTTE | F5 |
 
-## 🛠 Stack Technique
+## Stack Technique
 
 * **Framework** : .NET 9.0
 * **Type** : ASP.NET Core Web API
@@ -53,7 +53,7 @@ Ce projet expose une API REST ainsi que des hubs temps réel pour la gestion d'u
     ```
     puis ouvrir **coveragereport/index.html** pour visualiser le rapport.
 
-## Identifiants de Test (Seed Data)
+## Identifiants de test
 
 Pour tester l'authentification et les droits d'accès :
 
@@ -73,10 +73,3 @@ L'architecture suit une séparation classique des responsabilités :
 * **`Migrations/`** : Historique des modifications du schéma de base de données (Inventory, User, Progression).
 * **`Middlewares/`** : Gestion transversale des requêtes HTTP.
 * **`Configuration/`** : Paramétrage des services et de l'injection de dépendances.
-
-## Fonctionnalités Principales
-
-* Authentification et gestion des utilisateurs.
-* Système d'inventaire et d'objets (`Inventory`, `Item`).
-* Gestion de la progression du joueur (`Progression`).
-* Communication temps réel client/serveur.
