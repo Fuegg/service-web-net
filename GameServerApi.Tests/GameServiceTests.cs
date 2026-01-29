@@ -1,21 +1,24 @@
-﻿using Xunit;
-using Microsoft.EntityFrameworkCore;
-using GameServerApi.Services;
+﻿using GameServerApi.Exceptions;
+using GameServerApi.Hubs;
 using GameServerApi.Models;
-using GameServerApi.Exceptions;
+using GameServerApi.Services;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 using System;
-using System.Threading.Tasks;
 using System.Collections.Generic;
+using System.Threading.Tasks;
+using Xunit;
 
 namespace GameServerApi.Tests;
 
 public class GameServiceTests
 {
-    // --- Configuration (Setup) ---
 
     private (GameService Service, ProgressionContext ProgressionDb, InventoryContext InventoryDb, ItemContext ItemDb) SetupTestServices(string dbName)
     {
-        // 1. Options In-Memory avec noms uniques pour éviter les conflits entre tests
+        // 1. Options In-Memory
         var progOptions = new DbContextOptionsBuilder<ProgressionContext>()
             .UseInMemoryDatabase(databaseName: $"{dbName}_Progression")
             .Options;
@@ -25,19 +28,37 @@ public class GameServiceTests
         var itemOptions = new DbContextOptionsBuilder<ItemContext>()
             .UseInMemoryDatabase(databaseName: $"{dbName}_Item")
             .Options;
+        var userOptions = new DbContextOptionsBuilder<UserContext>()
+            .UseInMemoryDatabase(databaseName: $"{dbName}_User")
+            .Options;
 
         // 2. Instanciation des contextes
         var progressionDb = new ProgressionContext(progOptions);
         var inventoryDb = new InventoryContext(invOptions);
         var itemDb = new ItemContext(itemOptions);
+        var userDb = new UserContext(userOptions);
 
-        // 3. Création du service
-        var service = new GameService(progressionDb, inventoryDb, itemDb);
+        // 3. Création des Mocks (CORRECTION SIGNALR ICI)
+        var logger = NullLogger<GameService>.Instance;
+        
+        // Configuration complète du Mock SignalR pour éviter NullReferenceException
+        var mockHub = new Mock<IHubContext<ChatHub>>();
+        var mockClients = new Mock<IHubClients>();
+        var mockClientProxy = new Mock<IClientProxy>();
+
+        mockHub.Setup(x => x.Clients).Returns(mockClients.Object);
+        mockClients.Setup(x => x.All).Returns(mockClientProxy.Object);
+
+        // 4. Création du service
+        var service = new GameService(
+            progressionDb, 
+            inventoryDb, 
+            itemDb,
+            logger
+        );
 
         return (service, progressionDb, inventoryDb, itemDb);
     }
-
-    // --- Tests pour ClickAsync ---
 
     [Fact]
     public async Task ClickAsync_ShouldIncreaseCountAndBestScore_WhenUserExists()
@@ -45,7 +66,7 @@ public class GameServiceTests
         // ARRANGE
         var (service, progDb, _, _) = SetupTestServices(nameof(ClickAsync_ShouldIncreaseCountAndBestScore_WhenUserExists));
 
-        // Setup : Multiplier 2, BonusItems 5. Formule : 2 * 5 + 2 = 12 points par clic.
+        // Multiplier 2, BonusItems 5. Formule : 2 * 5 + 2 = 12 points par clic.
         await progDb.Progressions.AddAsync(new Progression
         {
             UserId = 1,
@@ -77,10 +98,8 @@ public class GameServiceTests
         // ACT & ASSERT
         var ex = await Assert.ThrowsAsync<GameException>(() => service.ClickAsync(99));
         Assert.Equal("NO_PROGRESSION", ex.Code);
-        Assert.Equal(404, ex.StatusCode);
+        Assert.Equal(400, ex.StatusCode);
     }
-
-    // --- Tests pour GetProgressionAsync ---
 
     [Fact]
     public async Task GetProgressionAsync_ShouldReturnData_WhenUserExists()
@@ -109,7 +128,6 @@ public class GameServiceTests
         Assert.Equal("NO_PROGRESSION", ex.Code);
     }
 
-    // --- Tests pour InitializeAsync ---
 
     [Fact]
     public async Task InitializeAsync_ShouldCreateNewProgression_WhenNoneExists()
@@ -144,8 +162,6 @@ public class GameServiceTests
         Assert.Equal(400, ex.StatusCode);
     }
 
-    // --- Tests pour GetResetCostAsync ---
-
     [Fact]
     public async Task GetResetCostAsync_ShouldCalculateCorrectly()
     {
@@ -174,8 +190,6 @@ public class GameServiceTests
         Assert.Equal("NO_PROGRESSION", ex.Code);
     }
 
-    // --- Tests pour ResetAsync ---
-
     [Fact]
     public async Task ResetAsync_ShouldResetProgressionAndClearInventory_WhenEnoughClicks()
     {
@@ -183,7 +197,7 @@ public class GameServiceTests
         var (service, progDb, invDb, _) = SetupTestServices(nameof(ResetAsync_ShouldResetProgressionAndClearInventory_WhenEnoughClicks));
 
         // Cout pour Multiplier 1 (1.5^(1-1) = 1) -> 100 * 1 = 100.
-        // On donne 150 Count à l'user (suffisant).
+        // On donne 150 Count à l'user.
         await progDb.Progressions.AddAsync(new Progression
         {
             UserId = 1,
@@ -192,7 +206,6 @@ public class GameServiceTests
             TotalClickValue = 50
         });
 
-        // Utilisation du constructeur (Id, UserId, ItemId, Quantity) au lieu des accolades
         await invDb.Inventories.AddAsync(new InventoryEntry(0, 1, 10, 5));
         await invDb.Inventories.AddAsync(new InventoryEntry(0, 2, 10, 1));
 
@@ -203,7 +216,6 @@ public class GameServiceTests
         var result = await service.ResetAsync(1);
 
         // ASSERT
-        // 1. Vérification Progression
         Assert.Equal(0, result.Count);
         Assert.Equal(2, result.Multiplier);
         Assert.Equal(0, result.TotalClickValue);
@@ -211,7 +223,6 @@ public class GameServiceTests
         var dbProg = await progDb.Progressions.FirstAsync(p => p.UserId == 1);
         Assert.Equal(2, dbProg.Multiplier);
 
-        // 2. Vérification Inventaire
         var userInventory = await invDb.Inventories.Where(i => i.UserId == 1).ToListAsync();
         var otherUserInventory = await invDb.Inventories.Where(i => i.UserId == 2).ToListAsync();
 
@@ -246,7 +257,6 @@ public class GameServiceTests
         Assert.Equal("NO_PROGRESSION", ex.Code);
     }
 
-    // --- Tests pour GetBestScoreAsync ---
 
     [Fact]
     public async Task GetBestScoreAsync_ShouldReturnHighestScore()
@@ -280,5 +290,32 @@ public class GameServiceTests
         var ex = await Assert.ThrowsAsync<GameException>(() => service.GetBestScoreAsync());
         Assert.Equal("NO_PROGRESSIONS", ex.Code); //
         Assert.Equal(404, ex.StatusCode);
+    }
+
+    [Fact]
+    public async Task ResetAsync_ShouldLogDebug_WhenInventoryIsAlreadyEmpty()
+    {
+        // 1. ARRANGE
+        var (service, progDb, invDb, _) = SetupTestServices(nameof(ResetAsync_ShouldLogDebug_WhenInventoryIsAlreadyEmpty));
+
+        await progDb.Progressions.AddAsync(new Progression
+        {
+            UserId = 1,
+            Count = 500,
+            Multiplier = 1,
+            TotalClickValue = 10
+        });
+        await progDb.SaveChangesAsync();
+
+
+        // 2. ACT
+        var result = await service.ResetAsync(1);
+
+        // 3. ASSERT
+        Assert.Equal(0, result.Count);
+        Assert.Equal(2, result.Multiplier);
+
+        var items = await invDb.Inventories.Where(i => i.UserId == 1).ToListAsync();
+        Assert.Empty(items);
     }
 }

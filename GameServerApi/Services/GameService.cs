@@ -1,8 +1,8 @@
 using GameServerApi.Exceptions;
 using GameServerApi.Models;
+using GameServerApi.Hubs;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.SignalR;
-using GameServerApi.Hubs;  
 
 namespace GameServerApi.Services
 {
@@ -11,28 +11,27 @@ namespace GameServerApi.Services
         private readonly ProgressionContext _progressionDb;
         private readonly InventoryContext _inventoryDb;
         private readonly ItemContext _itemDb;
-        private readonly UserContext _userDb;
         private readonly ILogger<GameService> _logger;
-        private readonly IHubContext<ChatHub> _hubContext; 
-
+        private readonly IHubContext<ChatHub> _hubContext;
+        private readonly IUserTrackerService _userTracker;
 
         public GameService(
-            ProgressionContext progressionDb,
-            InventoryContext inventoryDb,
-            ItemContext itemDb,
-            UserContext userDb,
-            ILogger<GameService> logger,
-            IHubContext<ChatHub> hubContext)
-        {
-            _progressionDb = progressionDb;
-            _inventoryDb = inventoryDb;
-            _itemDb = itemDb;
-            _userDb = userDb;
-            _logger = logger;
-            _hubContext = hubContext;
-        }
+    ProgressionContext progressionDb,
+    InventoryContext inventoryDb,
+    ItemContext itemDb,
+    ILogger<GameService> logger,
+    IHubContext<ChatHub> hubContext,
+    IUserTrackerService userTracker)
+{
+    _progressionDb = progressionDb;
+    _inventoryDb = inventoryDb;
+    _itemDb = itemDb;
+    _logger = logger;
+    _hubContext = hubContext;
+    _userTracker = userTracker;
+}
 
-        // Click
+    //click 
         public async Task<ClickResponse> ClickAsync(int userId)
         {
             _logger.LogInformation("ClickAsync appelé pour UserId={UserId}", userId);
@@ -46,16 +45,75 @@ namespace GameServerApi.Services
             }
 
             int itemBonus = progression.TotalClickValue;
-            int increment = progression.Multiplier * itemBonus + progression.Multiplier;
+            
+            // Calcul sécurisé de l'increment pour éviter l'overflow
+            long incrementLong = (long)progression.Multiplier * itemBonus + progression.Multiplier;
+            int increment;
+            
+            if (incrementLong > int.MaxValue)
+            {
+                increment = int.MaxValue;
+            }
+            else if (incrementLong < int.MinValue)
+            {
+                increment = int.MinValue;
+            }
+            else
+            {
+                increment = (int)incrementLong;
+            }
 
             _logger.LogDebug(
             "Click: Multiplier={Multiplier}, ItemBonus={ItemBonus}, Increment={Increment}",
             progression.Multiplier, itemBonus, increment);
 
-            progression.Count += increment;
+            // Appliquer l'increment en évitant overflow et underflow
+            if (increment > 0)
+            {
+                // Ajout positif : vérifier l'overflow
+                if (progression.Count <= int.MaxValue - increment)
+                {
+                    progression.Count += increment;
+                }
+                else
+                {
+                    progression.Count = int.MaxValue;
+                }
+            }
+            else if (increment < 0)
+            {
+                // Ajout négatif (soustraction) : vérifier qu'on ne passe pas en négatif
+                if (progression.Count >= -increment)
+                {
+                    progression.Count += increment;
+                }
+                else
+                {
+                    progression.Count = 0;
+                }
+            }
+            
+            // Sécurité finale pour garantir qu'on ne passe jamais en négatif
+            if (progression.Count < 0)
+            {
+                progression.Count = 0;
+            }
+            
+            int oldBestScore = progression.BestScore;
             progression.BestScore = Math.Max(progression.BestScore, progression.Count);
 
             await _progressionDb.SaveChangesAsync();
+
+            // Envoyer un événement BestScoreUpdate si le record a été battu
+            if (progression.BestScore > oldBestScore)
+            {
+                var connectionId = _userTracker.GetConnectionIdByUserId(userId);
+                if (connectionId != null)
+                {
+                    _logger.LogInformation("Nouveau record pour UserId={UserId}: {BestScore}", userId, progression.BestScore);
+                    await _hubContext.Clients.Client(connectionId).SendAsync("BestScoreUpdate", progression.BestScore);
+                }
+            }
 
             return new ClickResponse
             {
@@ -161,19 +219,13 @@ namespace GameServerApi.Services
 
             await _progressionDb.SaveChangesAsync();
 
-            var user = await _userDb.Users.FindAsync(userId);
-            string userName = user?.Username ?? "Unknown";
-
-            await _hubContext.Clients.All.SendAsync(
-                "ReceiveMessage",
-                "SYSTEM",
-                $"{userName} a reset son score de {oldScore} points !"
-            );
 
             _logger.LogInformation(
-            "Reset réussi pour UserId={UserId} : nouveau Multiplier={Multiplier} (ancien={OldMultiplier}), TotalClickValue remis à 0",
-            userId, progression.Multiplier, oldMultiplier);
-
+                "Reset réussi pour UserId={UserId} : nouveau Multiplier={NewMultiplier} (ancien={OldMultiplier}), TotalClickValue remis à 0",
+                userId,
+                progression.Multiplier,
+                oldMultiplier
+            );
             return progression;
         }
 

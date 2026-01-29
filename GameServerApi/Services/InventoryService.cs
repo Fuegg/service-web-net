@@ -1,8 +1,10 @@
 using GameServerApi.Exceptions;
 using GameServerApi.Models;
+using GameServerApi.Hubs;
 using System;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.SignalR;
 using System.Net.Http;
 using System.Linq;
 using System.Collections.Generic;
@@ -18,13 +20,15 @@ namespace GameServerApi.Services
         private readonly ProgressionContext _progressionDb;
         private readonly HttpClient _httpClient;
         private readonly ILogger<InventoryService> _logger;
+        private readonly IHubContext<ChatHub> _hubContext;
 
         public InventoryService(
             UserContext userContext,
             ItemContext itemContext,
             InventoryContext inventoryContext,
             ProgressionContext progressionContext,
-            ILogger<InventoryService> logger)
+            ILogger<InventoryService> logger,
+            IHubContext<ChatHub> hubContext)
         {
             _userDb = userContext;
             _itemDb = itemContext;
@@ -32,6 +36,7 @@ namespace GameServerApi.Services
             _progressionDb = progressionContext;
             _logger = logger;
             _httpClient = new HttpClient();
+            _hubContext = hubContext;
         }
 
         private class ItemDto
@@ -63,7 +68,7 @@ namespace GameServerApi.Services
 
             _logger.LogInformation("Téléchargement des items distants…");
 
-            var response = await _httpClient.GetAsync("https://csharp.nouvet.fr/front4/items.json");
+            var response = await _httpClient.GetAsync("https://csharp.nouvet.fr/front10/items.json");
             var json = await response.Content.ReadAsStringAsync();
 
             var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
@@ -190,6 +195,13 @@ namespace GameServerApi.Services
                 {
                     progression.TotalClickValue = totalClickValue;
                     progression.Count -= item.Price;
+                    
+                    // Empecher les valeurs negatives
+                    if (progression.Count < 0)
+                    {
+                        progression.Count = 0;
+                    }
+                    
                     await _progressionDb.SaveChangesAsync();
                 }
             }
@@ -201,6 +213,13 @@ namespace GameServerApi.Services
             var userInventoryResult = await _inventoryDb.Inventories
                 .Where(i => i.UserId == userId)
                 .ToListAsync();
+
+            if (item.Price > 10000)
+            {
+                _logger.LogInformation("UserId={UserId} a acheté un item épique : {ItemName} (prix: {Price})", userId, item.Name, item.Price);
+                var systemMessage = $"SYSTEM: {user.Username} vient d'acquérir {item.Name} !";
+                await _hubContext.Clients.All.SendAsync("ReceiveMessage", "SYSTEM", systemMessage);
+            }
 
             return userInventoryResult;
         }

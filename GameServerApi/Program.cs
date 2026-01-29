@@ -27,6 +27,7 @@ public class Program
         builder.Services.AddDbContext<InventoryContext>();
 
         builder.Services.AddSingleton<PasswordService>();
+        builder.Services.AddSingleton<IUserTrackerService, UserTrackerService>();
         builder.Services.AddScoped<JwtService>();
         builder.Services.AddScoped<UserService>();
         builder.Services.AddScoped<InventoryService>();
@@ -40,10 +41,10 @@ public class Program
         {
             options.AddDefaultPolicy(policy =>
             {
-                policy.SetIsOriginAllowed(origin => true) // Allow any origin
+                policy.SetIsOriginAllowed(origin => true) 
                     .AllowAnyMethod()
                     .AllowAnyHeader()
-                    .AllowCredentials(); // SignalR requires credentials
+                    .AllowCredentials(); 
             });
         });
 
@@ -64,11 +65,13 @@ public class Program
                     ClockSkew = TimeSpan.FromMinutes(10),
                     ValidateLifetime = true,
                     ValidateIssuerSigningKey = true,
-                    ValidAudience = "localhost:5000", // Qui peut utiliser le token ici c'est notre API
-                    ValidIssuer = "localhost:5000", // Qui émet le token ici c'est notre API
+                    ValidAudience = "localhost:5000", 
+                    ValidIssuer = "localhost:5000",
                     IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret)),
                     RoleClaimType = ClaimTypes.Role
                 };
+                
+                options.Events = GameServerApi.Configuration.JwtBearerConfiguration.CreateEvents();
             });
 
         // Authorization
@@ -79,7 +82,7 @@ public class Program
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
-            // Politique globale pour tous les utilisateurs
+            // politique globale pour tous les utilisateurs
             options.AddFixedWindowLimiter("fixed", limiterOptions =>
             {
                 limiterOptions.PermitLimit = 10;
@@ -88,7 +91,7 @@ public class Program
                 limiterOptions.QueueLimit = 0;
             });
 
-            // Politique spécifique pour les clics (8 clics par 1 secondes par utilisateur)
+            // pol spécifique pour les clics
             options.AddPolicy("click-limit", context =>
             {
                 var username = context.User.Identity?.Name ?? context.Connection.RemoteIpAddress?.ToString();
@@ -102,7 +105,7 @@ public class Program
                 });
             });
 
-            // Politique par utilisateur pour les autres actions sensibles (achats, etc.)
+            // pol par utilisateur pour les autres actions
             options.AddPolicy("user-limit", context =>
             {
                 var username = context.User.Identity?.Name ?? context.Connection.RemoteIpAddress?.ToString();
@@ -119,7 +122,7 @@ public class Program
 
         var app = builder.Build();
 
-        // Configure the HTTP request pipeline.
+        // Configure les HTTP request pipeline.
         if (app.Environment.IsDevelopment())
         {
             app.MapOpenApi();

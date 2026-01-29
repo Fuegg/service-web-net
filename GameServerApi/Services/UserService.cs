@@ -115,7 +115,7 @@ public class UserService
 
     }
 
-    // Supprime l'utilisateur et effectue un nettoyage best-effort des donn�es li�es.
+    // Supprime l'utilisateur et effectue un nettoyage des donnees liees
     public async Task DeleteAsync(int id)
     {
         var user = await _db.Users.FindAsync(id);
