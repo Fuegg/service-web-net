@@ -24,6 +24,7 @@ Ce projet expose une API REST ainsi que des hubs temps réel pour la gestion d'u
 
 ### Prérequis
 * .NET SDK 9.0 installé.
+* Autoriser le navigateur à accéder aux appareils à proximité (sinon le login marche pas, en particulier sur brave).
 * ReportGenerator :
     ```bash
     dotnet tool install -g dotnet-reportgenerator-globaltool
